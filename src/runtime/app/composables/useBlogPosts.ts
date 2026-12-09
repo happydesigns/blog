@@ -34,7 +34,7 @@ interface AuthorRecord extends CollectionItemBase {
   avatar?: UserProps['avatar']
 }
 
-export async function resolveBlogAuthors(posts: BlogPostDocument[], collection: string | false) {
+export async function resolveBlogAuthors(posts: BlogPostDocument[], collection: string | false): Promise<Map<string, UserProps>> {
   if (!collection)
     return new Map<string, UserProps>()
 

@@ -69,7 +69,8 @@
     "typecheck": "pnpm dev:prepare && vue-tsc --noEmit && cd playground && vue-tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest watch",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm dev:build"
+    "test:consumer": "node scripts/validate-consumer.mjs",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:consumer && pnpm dev:build"
   },
   "dependencies": {
     "@nuxt/kit": "^4.5.2"
