@@ -1,6 +1,7 @@
 import { computed, toValue } from "vue";
 import { queryCollection, useAsyncData } from "#imports";
-import { getBlogPostCategories, isBlogPostVisible, paginateBlogItems } from "../../../core";
+import { matchesBlogSchedule, orderedPublicBlogQuery, publicBlogQuery } from "../../utils/publication.js";
+import { getBlogPostCategories, paginateBlogItems } from "../../../core";
 import { useBlogSection } from "./useBlogSection.js";
 export async function resolveBlogAuthors(posts, collection) {
   if (!collection)
@@ -41,13 +42,11 @@ export function useBlogPosts(options = {}) {
       "authors",
       currentSection.sort.field
     ])];
-    let indexQuery = queryCollection(currentSection.collection);
-    indexQuery = indexQuery.where("published", "=", true);
-    indexQuery = indexQuery.order(currentSection.sort.field, currentSection.sort.direction);
-    const visiblePosts = (await indexQuery.select(...indexFields).all()).filter((post) => isBlogPostVisible(post)).filter((post) => !category.value || getBlogPostCategories(post).includes(category.value)).filter((post) => !tag.value || post.tags?.includes(tag.value)).filter((post) => !author.value || post.authors?.includes(author.value));
+    const indexQuery = queryCollection(currentSection.collection);
+    const visiblePosts = (await orderedPublicBlogQuery(indexQuery, currentSection.sort).select(...indexFields).all()).filter(matchesBlogSchedule).filter((post) => !category.value || getBlogPostCategories(post).includes(category.value)).filter((post) => !tag.value || post.tags?.includes(tag.value)).filter((post) => !author.value || post.authors?.includes(author.value));
     const pagination = paginateBlogItems(visiblePosts, page.value, itemsPerPage.value);
     const selectedPaths = pagination.items.map((post) => post.path);
-    const pageDocuments = selectedPaths.length > 0 ? await queryCollection(currentSection.collection).where("path", "IN", selectedPaths).all() : [];
+    const pageDocuments = selectedPaths.length > 0 ? await publicBlogQuery(queryCollection(currentSection.collection)).where("path", "IN", selectedPaths).all() : [];
     const documentsByPath = new Map(pageDocuments.map((post) => [post.path, post]));
     const paginatedPosts = selectedPaths.flatMap((path) => {
       const post = documentsByPath.get(path);
@@ -59,6 +58,7 @@ export function useBlogPosts(options = {}) {
       const categoryOptions = categoryKey && currentSection.features.taxonomy ? currentSection.features.taxonomy.categories[categoryKey] : void 0;
       return {
         ...post,
+        published: post.published === false ? null : post.published,
         resolvedBadge: categoryKey ? {
           label: categoryOptions?.label ?? categoryKey,
           color: categoryOptions?.color ?? "primary",

@@ -4,7 +4,8 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { BlogPublication } from '../../../core'
 import { computed, toValue } from 'vue'
 import { queryCollection, useAsyncData } from '#imports'
-import { getBlogPostCategories, isBlogPostVisible, paginateBlogItems } from '../../../core'
+import { matchesBlogSchedule, orderedPublicBlogQuery, publicBlogQuery } from '../../utils/publication'
+import { getBlogPostCategories, paginateBlogItems } from '../../../core'
 import { useBlogSection } from './useBlogSection'
 
 export type BlogPostDocument = PageCollectionItemBase & BlogPublication & {
@@ -82,12 +83,10 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
       'authors',
       currentSection.sort.field,
     ])] as Array<keyof BlogPostDocument>
-    let indexQuery = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
-    indexQuery = indexQuery.where('published', '=', true)
-    indexQuery = indexQuery.order(currentSection.sort.field as keyof BlogPostDocument & string, currentSection.sort.direction)
+    const indexQuery = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
 
-    const visiblePosts = (await indexQuery.select(...indexFields).all() as BlogPostDocument[])
-      .filter(post => isBlogPostVisible(post))
+    const visiblePosts = (await orderedPublicBlogQuery(indexQuery, currentSection.sort).select(...indexFields).all() as BlogPostDocument[])
+      .filter(matchesBlogSchedule)
       .filter(post => !category.value || getBlogPostCategories(post).includes(category.value))
       .filter(post => !tag.value || post.tags?.includes(tag.value))
       .filter(post => !author.value || post.authors?.includes(author.value))
@@ -95,7 +94,7 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
     const pagination = paginateBlogItems(visiblePosts, page.value, itemsPerPage.value)
     const selectedPaths = pagination.items.map(post => post.path)
     const pageDocuments = selectedPaths.length > 0
-      ? await (queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>)
+      ? await publicBlogQuery(queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>)
           .where('path', 'IN', selectedPaths)
           .all()
       : []
@@ -115,6 +114,7 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
         : undefined
       return {
         ...post,
+        published: post.published === false ? null : post.published,
         resolvedBadge: categoryKey
           ? {
               label: categoryOptions?.label ?? categoryKey,

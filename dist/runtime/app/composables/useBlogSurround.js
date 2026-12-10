@@ -1,6 +1,6 @@
 import { computed, toValue } from "vue";
 import { queryCollection, useAsyncData, useRoute } from "#imports";
-import { isBlogPostVisible } from "../../../core";
+import { matchesBlogSchedule, orderedPublicBlogQuery } from "../../utils/publication.js";
 import { useBlogSection } from "./useBlogSection.js";
 function toSurroundLink(post) {
   if (!post)
@@ -27,10 +27,8 @@ export function useBlogSurround(options = {}) {
       "publishedAt",
       currentSection.sort.field
     ])];
-    let query = queryCollection(currentSection.collection);
-    query = query.where("published", "=", true);
-    query = query.order(currentSection.sort.field, currentSection.sort.direction);
-    const visiblePosts = (await query.select(...fields).all()).filter((post) => isBlogPostVisible(post));
+    const query = queryCollection(currentSection.collection);
+    const visiblePosts = (await orderedPublicBlogQuery(query, currentSection.sort).select(...fields).all()).filter(matchesBlogSchedule);
     const currentIndex = visiblePosts.findIndex((post) => post.path === path.value);
     if (currentIndex === -1)
       return [null, null];

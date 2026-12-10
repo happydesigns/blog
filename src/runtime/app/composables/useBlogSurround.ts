@@ -4,7 +4,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { BlogPostDocument } from './useBlogPosts'
 import { computed, toValue } from 'vue'
 import { queryCollection, useAsyncData, useRoute } from '#imports'
-import { isBlogPostVisible } from '../../../core'
+import { matchesBlogSchedule, orderedPublicBlogQuery } from '../../utils/publication'
 import { useBlogSection } from './useBlogSection'
 
 export interface UseBlogSurroundOptions {
@@ -40,12 +40,10 @@ export function useBlogSurround(options: UseBlogSurroundOptions = {}) {
       'publishedAt',
       currentSection.sort.field,
     ])] as Array<keyof BlogPostDocument>
-    let query = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
-    query = query.where('published', '=', true)
-    query = query.order(currentSection.sort.field as keyof BlogPostDocument & string, currentSection.sort.direction)
+    const query = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
 
-    const visiblePosts = (await query.select(...fields).all() as BlogPostDocument[])
-      .filter(post => isBlogPostVisible(post))
+    const visiblePosts = (await orderedPublicBlogQuery(query, currentSection.sort).select(...fields).all() as BlogPostDocument[])
+      .filter(matchesBlogSchedule)
     const currentIndex = visiblePosts.findIndex(post => post.path === path.value)
 
     if (currentIndex === -1)

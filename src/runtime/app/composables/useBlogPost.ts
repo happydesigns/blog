@@ -4,7 +4,8 @@ import type { BadgeProps } from '@nuxt/ui'
 import type { BlogPostDocument, ResolvedBlogPost } from './useBlogPosts'
 import { computed, toValue } from 'vue'
 import { queryCollection, useAsyncData, useRoute } from '#imports'
-import { getBlogPostCategories, isBlogPostVisible } from '../../../core'
+import { getBlogPostCategories } from '../../../core'
+import { matchesBlogSchedule, publicBlogQuery } from '../../utils/publication'
 import { useBlogSection } from './useBlogSection'
 import { resolveBlogAuthors } from './useBlogPosts'
 
@@ -23,10 +24,10 @@ export function useBlogPost(options: UseBlogPostOptions = {}) {
 
   return useAsyncData(asyncKey, async () => {
     const query = queryCollection(section.value.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
-    const post = await query.path(path.value).first()
+    const post = await (preview.value ? query : publicBlogQuery(query)).path(path.value).first()
     if (!post)
       return null
-    if (!preview.value && !isBlogPostVisible(post))
+    if (!preview.value && !matchesBlogSchedule(post))
       return null
     const authors = await resolveBlogAuthors([post], section.value.features.authors && section.value.features.authors.collection)
     const categoryKey = section.value.features.taxonomy
@@ -37,6 +38,7 @@ export function useBlogPost(options: UseBlogPostOptions = {}) {
       : undefined
     const resolved: ResolvedBlogPost = {
       ...post,
+      published: !preview.value && post.published === false ? null : post.published,
       resolvedBadge: categoryKey
         ? {
             label: categoryOptions?.label ?? categoryKey,

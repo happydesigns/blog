@@ -185,9 +185,14 @@ status model:
 - `status: draft` hides a document.
 - `status: scheduled` becomes visible when `publishedAt` is reached.
 - `status: published` is visible unless `publishedAt` is still in the future.
-- Legacy documents with `published: true` and no status remain visible.
+- Legacy documents with a true, omitted, or null `published` flag follow the same status and date rules.
 
-Public pages and feeds use the same rule. Scheduled publication on a statically
+Lists, surrounding navigation, and feeds use the configured section sort. Equal
+values are ordered by ascending path.
+
+Nuxt Content stores the default `publishedAt` field as a calendar date. The
+visibility check includes the stored date as soon as it is reached.
+Scheduled publication on a statically
 generated site still requires a new build at or after the publication time.
 Preview access is deliberately not inferred from a query parameter.
 

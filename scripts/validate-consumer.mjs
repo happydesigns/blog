@@ -79,9 +79,9 @@ async function startServer() {
   }
 }
 
-async function article(file, title, date, content, status = 'published') {
+async function article(file, title, date, content, publication = ['status: published', 'published: true']) {
   await write(`content/${file}.md`, [
-    '---', `title: ${title}`, `date: ${date}`, `status: ${status}`, 'published: true', '---',
+    '---', `title: ${title}`, `date: ${date}`, ...publication, '---',
     '', content, '',
   ].join('\n'))
 }
@@ -154,12 +154,13 @@ export default defineNuxtConfig({
 `)
   await write('content.config.ts', `import { defineBlogCollections } from '@happydesigns/blog/content'
 import { defineContentConfig } from '@nuxt/content'
+import { z } from 'zod'
 import blog from './blog.config'
 
 export default defineContentConfig({
   collections: defineBlogCollections(blog, {
-    blog: { source: 'blog/**/*.md' },
-    updates: { source: 'updates/**/*.md' },
+    blog: { source: 'blog/**/*.md', schema: { published: z.boolean().nullish() } },
+    updates: { source: 'updates/**/*.md', schema: { published: z.boolean().optional() } },
   }),
 })
 `)
@@ -167,7 +168,11 @@ export default defineContentConfig({
   await write('app/pages/updates/index.vue', `<template>
   <main data-consumer-layout="compact">
     <h1>Compact updates</h1>
-    <HBlogList section="updates" orientation="vertical" />
+    <HBlogList section="updates" orientation="vertical">
+      <template #date="{ post }">
+        <span :data-publication="String(post.published)" />
+      </template>
+    </HBlogList>
   </main>
 </template>
 `)
@@ -188,9 +193,16 @@ for (const name of ['@happydesigns/blog', '@happydesigns/blog/core', '@happydesi
 console.log('PASS package root and both public subpaths resolved from installed tarball')
 `)
   await article('blog/first', 'First packed blog article', '2026-01-01', 'Body unique to the first section.')
-  await article('updates/older', 'Older update fixture', '2026-01-01', 'Older update body marker.')
+  const publicPaths = ['a-legacy', 'z-omitted', 'first']
+  const hiddenPaths = ['disabled', 'future', 'undated-schedule']
+  await article('blog/01.z-omitted', 'Omitted flag', '2026-02-01', 'Omitted body.', [])
+  await article('blog/02.a-legacy', 'Legacy flag', '2026-02-01', 'Legacy body.', ['published: null', 'status: scheduled', 'publishedAt: 2000-01-01'])
+  await article('blog/disabled', 'Disabled flag', '2026-03-01', 'Disabled body.', ['published: false'])
+  await article('blog/future', 'Future publication', '2026-03-01', 'Future body.', ['status: published', 'publishedAt: 2099-01-01'])
+  await article('blog/undated-schedule', 'Undated schedule', '2026-03-01', 'Undated body.', ['status: scheduled'])
+  await article('updates/older', 'Older update fixture', '2026-01-01', 'Older update body marker.', [])
   await article('updates/recent', 'Recent update fixture', '2026-02-01', 'Recent update body marker.')
-  await article('updates/private-draft', 'Unpublished draft marker', '2026-03-01', 'Draft body marker.', 'draft')
+  await article('updates/private-draft', 'Unpublished draft marker', '2026-03-01', 'Draft body marker.', ['published: true', 'status: draft'])
 
   run('pnpm', ['install', '--no-frozen-lockfile', '--prefer-offline'], fixture)
   run(process.execPath, ['exports.mjs'], fixture)
@@ -203,8 +215,27 @@ console.log('PASS package root and both public subpaths resolved from installed 
     (async () => {
       const response = await read('/blog')
       assert.equal(response.status, 200)
-      assert.match(await response.text(), /First packed blog article/)
-      console.log('PASS module-owned Blog index')
+      const html = await response.text()
+      assert.match(html, /First packed blog article/)
+      for (const format of ['html', 'rss', 'atom']) {
+        const output = format === 'html' ? html : await (await read(`/blog/${format}.xml`)).text()
+        if (format === 'rss')
+          assert.match(output, /<pubDate>Sat, 01 Jan 2000 00:00:00 GMT<\/pubDate>/)
+        if (format === 'atom')
+          assert.match(output, /<updated>2000-01-01T00:00:00\.000Z<\/updated>/)
+        const links = publicPaths.map(path => output.indexOf(`/blog/${path}`))
+        assert(links.every(index => index >= 0), `${format} missing a public post`)
+        assert.deepEqual(links, links.toSorted((a, b) => a - b), format)
+        for (const path of hiddenPaths)
+          assert(!output.includes(`/blog/${path}`), `${format} includes ${path}`)
+      }
+      for (const path of publicPaths)
+        assert.equal((await read(`/blog/${path}`)).status, 200, path)
+      for (const path of hiddenPaths)
+        assert.equal((await read(`/blog/${path}`)).status, 404, path)
+      const middle = await (await read('/blog/z-omitted')).text()
+      assert(middle.includes('/blog/a-legacy') && middle.includes('/blog/first'))
+      console.log('PASS packed Blog list, RSS, Atom, detail and surround visibility and ordering')
     })(),
     (async () => {
       for (const [route, expected, absent] of [
@@ -215,6 +246,7 @@ console.log('PASS package root and both public subpaths resolved from installed 
         assert.equal(response.status, 200, route)
         const html = await response.text()
         assert.match(html, /data-consumer-layout="compact"/)
+        assert(html.includes(route === '/updates' ? 'data-publication="true"' : 'data-publication="null"'), route)
         assert(html.includes(expected), `${route} should show ${expected}`)
         assert(!html.includes(absent), `${route} should exclude ${absent}`)
         assert(!html.includes('Unpublished draft marker'), `${route} should exclude the draft`)

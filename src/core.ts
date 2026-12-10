@@ -113,7 +113,7 @@ export interface BlogPublication {
   date?: string | Date
   publishedAt?: string | Date
   updatedAt?: string | Date
-  published?: boolean
+  published?: boolean | null
   status?: BlogPublicationStatus
   authors?: string[]
   category?: string

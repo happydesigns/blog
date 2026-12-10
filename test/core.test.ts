@@ -11,6 +11,8 @@ describe('publication visibility', () => {
   const now = new Date('2026-08-15T12:00:00Z')
 
   it('preserves legacy published documents', () => {
+    expect(isBlogPostVisible({}, now)).toBe(true)
+    expect(isBlogPostVisible({ published: null }, now)).toBe(true)
     expect(isBlogPostVisible({ published: true }, now)).toBe(true)
     expect(isBlogPostVisible({ published: false }, now)).toBe(false)
   })
@@ -19,6 +21,8 @@ describe('publication visibility', () => {
     expect(isBlogPostVisible({ published: true, status: 'draft' }, now)).toBe(false)
     expect(isBlogPostVisible({ published: true, status: 'scheduled', publishedAt: '2026-08-15T11:00:00Z' }, now)).toBe(true)
     expect(isBlogPostVisible({ published: true, status: 'scheduled', publishedAt: '2026-08-15T13:00:00Z' }, now)).toBe(false)
+    expect(isBlogPostVisible({ status: 'scheduled', publishedAt: now }, now)).toBe(true)
+    expect(isBlogPostVisible({ status: 'scheduled', publishedAt: new Date(now.getTime() + 1) }, now)).toBe(false)
     expect(isBlogPostVisible({ published: true, status: 'scheduled' }, now)).toBe(false)
     expect(isBlogPostVisible({ published: true, status: 'published', publishedAt: '2026-08-15T13:00:00Z' }, now)).toBe(false)
   })
