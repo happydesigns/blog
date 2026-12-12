@@ -132,6 +132,12 @@ export default defineBlogConfig({
     blog: { collection: 'article', title: 'Packed Blog', includeNullPublished: true },
     notes: { collection: 'note', features: { syndication: { siteUrl: 'https://example.org' } } },
     strict: { collection: 'strict' },
+    journal: {
+      collection: 'report',
+      routes: false,
+      locale: 'de',
+      features: { syndication: { rss: '/journal/rss.xml', atom: false, siteUrl: 'https://example.org/' } },
+    },
     updates: {
       collection: 'update',
       includeNullPublished: true,
@@ -165,6 +171,7 @@ export default defineContentConfig({
     blog: { source: 'blog/**/*.md', schema: { published: z.boolean().nullish() } },
     notes: { source: 'notes/**/*.md' },
     strict: { source: 'strict/**/*.md', schema: { published: z.boolean().nullish() } },
+    journal: { source: 'journal/article/**/*.md' },
     updates: { source: 'updates/**/*.md', schema: { published: z.boolean().optional() } },
   }),
 })
@@ -220,6 +227,7 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
       await article(`${section}/${slug}`, `Fixture ${slug}`, '2026-01-01', `Body for ${slug}.`, flags)
   }
   await article('blog/first', 'First packed blog article', '2026-01-01', 'Body unique to the first section.')
+  await article('journal/article/first', 'Report & recap', '2026-01-01', 'Report.', ['published: true', 'category: Club'])
   const publicPaths = ['a-legacy', 'z-omitted', 'first']
   const hiddenPaths = ['disabled', 'future', 'undated-schedule']
   await article('blog/01.z-omitted', 'Omitted flag', '2026-02-01', 'Omitted body.', [])
@@ -239,6 +247,20 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
   server = started.server
   const read = route => fetch(started.url + route, { signal: AbortSignal.timeout(15_000) })
   const checks = await Promise.allSettled([
+    (async () => {
+      const response = await read('/journal/rss.xml')
+      assert.equal(response.status, 200)
+      const xml = await response.text()
+      const url = 'https://example.org/journal/article/first'
+      assert(xml.includes(`<link>${url}</link>`))
+      assert(xml.includes(`<guid isPermaLink="true">${url}</guid>`))
+      assert(xml.includes('<title>Report &amp; recap</title>'))
+      assert(xml.includes('<category>Club</category>'))
+      assert(xml.includes('<language>de</language>'))
+      for (const route of ['/journal', '/journal/article/first', '/journal/atom.xml'])
+        assert.equal((await read(route)).status, 404, route)
+      console.log('PASS RSS-only section keeps nested permalink GUIDs and leaves pages to the app')
+    })(),
     ...Object.entries({ notes, strict }).map(async ([section, articles]) => {
       const paths = articles.filter(([, , status]) => status === 200).map(([slug]) => `/${section}/${slug}`)
       for (const suffix of ['', '/rss.xml', '/atom.xml']) {
