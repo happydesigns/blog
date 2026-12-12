@@ -6,7 +6,7 @@
   },
   "version": "0.1.0",
   "builder": {
-    "@nuxt/module-builder": "1.0.3",
+    "@nuxt/module-builder": "1.0.4",
     "unbuild": "3.6.1"
   }
 }

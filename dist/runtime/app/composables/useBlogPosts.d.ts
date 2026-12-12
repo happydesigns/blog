@@ -19,7 +19,7 @@ export interface UseBlogPostsOptions {
     lazy?: MaybeRefOrGetter<boolean | undefined>;
 }
 export declare function resolveBlogAuthors(posts: BlogPostDocument[], collection: string | false): Promise<Map<string, UserProps>>;
-export declare function useBlogPosts(options?: UseBlogPostsOptions): import("#app").AsyncData<{
+export declare function useBlogPosts(options?: UseBlogPostsOptions): import("nuxt/app").AsyncData<{
     posts: ResolvedBlogPost[];
     page: number;
     pageCount: number;
@@ -29,4 +29,4 @@ export declare function useBlogPosts(options?: UseBlogPostsOptions): import("#ap
     page: number;
     pageCount: number;
     total: number;
-}, import("#app").NuxtError<unknown> | undefined>;
+}, import("nuxt/app").NuxtError<unknown> | undefined>;
