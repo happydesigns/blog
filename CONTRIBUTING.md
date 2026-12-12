@@ -18,6 +18,10 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm test:consumer
 pnpm dev:build
 ```
+
+Compare generated `dist` files with the Node version pinned in
+`.github/workflows/ci.yml` and the pnpm version in `package.json`.
 

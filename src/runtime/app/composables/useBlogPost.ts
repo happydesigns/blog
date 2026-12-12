@@ -4,7 +4,8 @@ import type { BadgeProps } from '@nuxt/ui'
 import type { BlogPostDocument, ResolvedBlogPost } from './useBlogPosts'
 import { computed, toValue } from 'vue'
 import { queryCollection, useAsyncData, useRoute } from '#imports'
-import { getBlogPostCategories, isBlogPostVisible } from '../../../core'
+import { getBlogPostCategories } from '../../../core'
+import { readPublicBlogPost } from '../../utils/publication'
 import { useBlogSection } from './useBlogSection'
 import { resolveBlogAuthors } from './useBlogPosts'
 
@@ -23,10 +24,9 @@ export function useBlogPost(options: UseBlogPostOptions = {}) {
 
   return useAsyncData(asyncKey, async () => {
     const query = queryCollection(section.value.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
-    const post = await query.path(path.value).first()
+    const byPath = query.path(path.value)
+    const post = preview.value ? await byPath.first() : await readPublicBlogPost(byPath, section.value)
     if (!post)
-      return null
-    if (!preview.value && !isBlogPostVisible(post))
       return null
     const authors = await resolveBlogAuthors([post], section.value.features.authors && section.value.features.authors.collection)
     const categoryKey = section.value.features.taxonomy

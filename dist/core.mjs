@@ -67,6 +67,7 @@ function normalizeBlogConfig(options = {}) {
       description: input.description,
       locale: input.locale ?? "en",
       itemsPerPage: input.itemsPerPage ?? 12,
+      includeNullPublished: input.includeNullPublished === true,
       sort: {
         field: input.sort?.field ?? "date",
         direction: input.sort?.direction ?? "DESC"
@@ -83,21 +84,33 @@ function normalizeBlogConfig(options = {}) {
   }
   return { sections };
 }
-function toTimestamp(value) {
-  if (!(value instanceof Date) && typeof value !== "string")
-    return null;
-  const timestamp = new Date(value).getTime();
-  return Number.isFinite(timestamp) ? timestamp : null;
+const releasePattern = /^(\d{4}-\d{2}-\d{2})(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/;
+function parseBlogReleaseTime(value) {
+  if (value == null)
+    return "missing";
+  if (value instanceof Date)
+    return Number.isFinite(value.getTime()) ? value.getTime() : "invalid";
+  if (typeof value !== "string")
+    return "invalid";
+  const day = releasePattern.exec(value)?.[1];
+  if (!day)
+    return "invalid";
+  const midnight = new Date(day);
+  if (!Number.isFinite(midnight.getTime()) || !midnight.toISOString().startsWith(day))
+    return "invalid";
+  const timestamp = value === day ? midnight.getTime() : Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : "invalid";
 }
-function isBlogPostVisible(post, now = /* @__PURE__ */ new Date()) {
-  if (post.published === false || post.status === "draft")
+function isBlogPostVisible(post, now = /* @__PURE__ */ new Date(), { includeNullPublished = false } = {}) {
+  const published = post.published === null ? includeNullPublished === true : post.published === void 0 || post.published === true;
+  if (!published)
     return false;
-  const publishAt = toTimestamp(post.publishedAt);
-  if (publishAt !== null && publishAt > now.getTime())
+  if (post.status != null && post.status !== "published" && post.status !== "scheduled")
     return false;
-  if (post.status === "scheduled")
-    return publishAt !== null && publishAt <= now.getTime();
-  return true;
+  const publishAt = parseBlogReleaseTime(post.publishedAt);
+  if (publishAt === "missing")
+    return post.status !== "scheduled";
+  return publishAt !== "invalid" && publishAt <= now.getTime();
 }
 function getBlogPostCategories(post) {
   return [.../* @__PURE__ */ new Set([
@@ -123,4 +136,4 @@ function joinBlogUrl(base, path) {
   return `${base.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
 }
 
-export { defineBlogConfig, getBlogPostCategories, isBlogPostVisible, joinBlogUrl, normalizeBasePath, normalizeBlogConfig, paginateBlogItems };
+export { defineBlogConfig, getBlogPostCategories, isBlogPostVisible, joinBlogUrl, normalizeBasePath, normalizeBlogConfig, paginateBlogItems, parseBlogReleaseTime };

@@ -5,4 +5,4 @@ export interface UseBlogPostOptions {
     path?: MaybeRefOrGetter<string | undefined>;
     preview?: MaybeRefOrGetter<boolean | undefined>;
 }
-export declare function useBlogPost(options?: UseBlogPostOptions): import("#app").AsyncData<ResolvedBlogPost | null | undefined, import("#app").NuxtError<unknown> | undefined>;
+export declare function useBlogPost(options?: UseBlogPostOptions): import("nuxt/app").AsyncData<ResolvedBlogPost | null | undefined, import("nuxt/app").NuxtError<unknown> | undefined>;

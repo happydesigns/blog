@@ -1,12 +1,13 @@
 import { property, defineCollection } from '@nuxt/content';
 import { z } from 'zod';
-import { normalizeBlogConfig } from './core.mjs';
+import { parseBlogReleaseTime, normalizeBlogConfig } from './core.mjs';
 
 const blogPublicationSchema = z.object({
   date: z.date().optional(),
-  publishedAt: z.date().optional(),
+  // A bare z.date() becomes a SQL DATE in Nuxt Content and loses the release time.
+  publishedAt: z.union([z.date(), z.string()]).refine((value) => typeof parseBlogReleaseTime(value) === "number", "Expected a valid release date or zoned timestamp with millisecond precision.").optional(),
   updatedAt: z.date().optional(),
-  published: z.boolean().default(true),
+  published: z.boolean().nullable().prefault(true),
   status: z.enum(["draft", "scheduled", "published"]).optional(),
   categories: z.array(z.string()).optional(),
   tags: z.array(z.string()).optional()
@@ -34,12 +35,16 @@ function createBlogCollectionSchema(options = {}) {
   return baseSchema.extend(options.schema ?? {});
 }
 function defineBlogCollection(options) {
-  return defineCollection({
+  const schema = createBlogCollectionSchema(options);
+  const field = options.schema?.published;
+  const blogDefaultPublished = !field || z.safeParse(field, void 0).data === true;
+  const collection = defineCollection({
     type: "page",
     source: options.source,
-    schema: createBlogCollectionSchema(options),
+    schema: blogDefaultPublished ? schema.extend({ published: z.boolean().optional() }) : schema,
     indexes: options.indexes ?? blogCollectionIndexes
   });
+  return Object.assign(collection, { blogDefaultPublished });
 }
 function defineBlogCollections(config, definitions) {
   const normalized = normalizeBlogConfig(config);

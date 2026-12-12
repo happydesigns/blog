@@ -1,6 +1,6 @@
 import { computed, toValue } from "vue";
 import { queryCollection, useAsyncData, useRoute } from "#imports";
-import { isBlogPostVisible } from "../../../core";
+import { readPublicBlogPosts } from "../../utils/publication.js";
 import { useBlogSection } from "./useBlogSection.js";
 function toSurroundLink(post) {
   if (!post)
@@ -18,19 +18,9 @@ export function useBlogSurround(options = {}) {
   const asyncKey = computed(() => `happydesigns-blog:${sectionKey.value}:surround:${path.value}`);
   return useAsyncData(asyncKey, async () => {
     const currentSection = section.value;
-    const fields = [.../* @__PURE__ */ new Set([
-      "path",
-      "title",
-      "description",
-      "published",
-      "status",
-      "publishedAt",
-      currentSection.sort.field
-    ])];
-    let query = queryCollection(currentSection.collection);
-    query = query.where("published", "=", true);
-    query = query.order(currentSection.sort.field, currentSection.sort.direction);
-    const visiblePosts = (await query.select(...fields).all()).filter((post) => isBlogPostVisible(post));
+    const query = queryCollection(currentSection.collection);
+    const index = query.select("path", "title", "description", "published", "status", "publishedAt");
+    const visiblePosts = await readPublicBlogPosts(index, currentSection);
     const currentIndex = visiblePosts.findIndex((post) => post.path === path.value);
     if (currentIndex === -1)
       return [null, null];

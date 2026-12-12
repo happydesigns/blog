@@ -3,7 +3,8 @@ import type { H3Event } from 'h3'
 import type { BlogPublication, NormalizedBlogConfig, NormalizedBlogSection } from '../../core'
 import { createError, defineEventHandler, getRequestURL, setHeader } from 'h3'
 import { queryCollection, useRuntimeConfig } from '#imports'
-import { getBlogPostCategories, isBlogPostVisible, joinBlogUrl } from '../../core'
+import { readPublicBlogPosts } from '../utils/publication'
+import { getBlogPostCategories, joinBlogUrl } from '../../core'
 
 interface FeedPost extends BlogPublication {
   path: string
@@ -113,11 +114,7 @@ export default defineEventHandler(async (event) => {
     ? section.features.syndication.siteUrl
     : requestUrl.origin
   const query = (queryCollection as QueryCollectionWithEvent)(event, section.collection as keyof Collections) as unknown as CollectionQueryBuilder<FeedPost>
-  const posts = (await query
-    .where('published', '=', true)
-    .order(section.sort.field as keyof FeedPost & string, section.sort.direction)
-    .all())
-    .filter(post => isBlogPostVisible(post))
+  const posts = await readPublicBlogPosts(query, section)
 
   if (format === 'rss') {
     setHeader(event, 'content-type', 'application/rss+xml; charset=utf-8')

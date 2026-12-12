@@ -5,34 +5,36 @@ type __VLS_Props = {
     preview?: boolean;
     showSurround?: boolean;
 };
-declare var __VLS_30: {
-    post: import("#imports").ResolvedBlogPost;
-    section: import("../../../core.js").NormalizedBlogSection;
-}, __VLS_44: {
-    post: import("#imports").ResolvedBlogPost;
-    section: import("../../../core.js").NormalizedBlogSection;
-}, __VLS_46: {
-    post: import("#imports").ResolvedBlogPost;
-    section: import("../../../core.js").NormalizedBlogSection;
-}, __VLS_53: {
-    post: import("#imports").ResolvedBlogPost;
-    section: import("../../../core.js").NormalizedBlogSection;
-}, __VLS_61: {
-    post: import("#imports").ResolvedBlogPost;
-    section: import("../../../core.js").NormalizedBlogSection;
-    surround: (ContentSurroundLink | null)[] | undefined;
+declare const __VLS_template: () => {
+    __VLS_Slots: {
+        header?: (props: {
+            post: import("#imports").ResolvedBlogPost;
+            section: import("../../../core.js").NormalizedBlogSection;
+        }) => any;
+    } & {
+        before?: (props: {
+            post: import("#imports").ResolvedBlogPost;
+            section: import("../../../core.js").NormalizedBlogSection;
+        }) => any;
+    } & {
+        default?: (props: {
+            post: import("#imports").ResolvedBlogPost;
+            section: import("../../../core.js").NormalizedBlogSection;
+        }) => any;
+    } & {
+        after?: (props: {
+            post: import("#imports").ResolvedBlogPost;
+            section: import("../../../core.js").NormalizedBlogSection;
+        }) => any;
+    } & {
+        surround?: (props: {
+            post: import("#imports").ResolvedBlogPost;
+            section: import("../../../core.js").NormalizedBlogSection;
+            surround: (ContentSurroundLink | null)[] | undefined;
+        }) => any;
+    };
 };
-type __VLS_Slots = {} & {
-    header?: (props: typeof __VLS_30) => any;
-} & {
-    before?: (props: typeof __VLS_44) => any;
-} & {
-    default?: (props: typeof __VLS_46) => any;
-} & {
-    after?: (props: typeof __VLS_53) => any;
-} & {
-    surround?: (props: typeof __VLS_61) => any;
-};
+type __VLS_Slots = ReturnType<typeof __VLS_template>['__VLS_Slots'];
 declare const __VLS_base: import("vue").DefineComponent<__VLS_Props, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<__VLS_Props> & Readonly<{}>, {
     showSurround: boolean;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;

@@ -58,6 +58,17 @@ export default defineNuxtModule<BlogModuleOptions>({
 
     ;(nuxt.options.runtimeConfig.public as Record<string, unknown>).happydesignsBlog = config
 
+    // Parsed rows are cached per collection. Never bake a section's opt-in into them.
+    nuxt.hook('content:file:afterParse', ({ collection, content }) => {
+      if (!('blogDefaultPublished' in collection))
+        return
+      if (content.published === undefined && collection.blogDefaultPublished === true)
+        content.published = true
+      // Content coerces non-empty strings such as "false" to true for Boolean columns.
+      if (content.published != null && typeof content.published !== 'boolean')
+        content.published = false
+    })
+
     addComponentsDir({
       path: resolver.resolve('./runtime/app/components'),
       pathPrefix: false,

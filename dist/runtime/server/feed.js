@@ -1,6 +1,7 @@
 import { createError, defineEventHandler, getRequestURL, setHeader } from "h3";
 import { queryCollection, useRuntimeConfig } from "#imports";
-import { getBlogPostCategories, isBlogPostVisible, joinBlogUrl } from "../../core";
+import { readPublicBlogPosts } from "../utils/publication.js";
+import { getBlogPostCategories, joinBlogUrl } from "../../core";
 function escapeXml(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
@@ -88,7 +89,7 @@ export default defineEventHandler(async (event) => {
   const { section, format } = findSection(event, requestUrl.pathname);
   const siteUrl = section.features.syndication && section.features.syndication.siteUrl ? section.features.syndication.siteUrl : requestUrl.origin;
   const query = queryCollection(event, section.collection);
-  const posts = (await query.where("published", "=", true).order(section.sort.field, section.sort.direction).all()).filter((post) => isBlogPostVisible(post));
+  const posts = await readPublicBlogPosts(query, section);
   if (format === "rss") {
     setHeader(event, "content-type", "application/rss+xml; charset=utf-8");
     return renderRss(section, posts, siteUrl);

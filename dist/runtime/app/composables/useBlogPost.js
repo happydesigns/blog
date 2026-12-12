@@ -1,6 +1,7 @@
 import { computed, toValue } from "vue";
 import { queryCollection, useAsyncData, useRoute } from "#imports";
-import { getBlogPostCategories, isBlogPostVisible } from "../../../core";
+import { getBlogPostCategories } from "../../../core";
+import { readPublicBlogPost } from "../../utils/publication.js";
 import { useBlogSection } from "./useBlogSection.js";
 import { resolveBlogAuthors } from "./useBlogPosts.js";
 export function useBlogPost(options = {}) {
@@ -11,10 +12,9 @@ export function useBlogPost(options = {}) {
   const asyncKey = computed(() => `happydesigns-blog:${sectionKey.value}:post:${path.value}:${preview.value}`);
   return useAsyncData(asyncKey, async () => {
     const query = queryCollection(section.value.collection);
-    const post = await query.path(path.value).first();
+    const byPath = query.path(path.value);
+    const post = preview.value ? await byPath.first() : await readPublicBlogPost(byPath, section.value);
     if (!post)
-      return null;
-    if (!preview.value && !isBlogPostVisible(post))
       return null;
     const authors = await resolveBlogAuthors([post], section.value.features.authors && section.value.features.authors.collection);
     const categoryKey = section.value.features.taxonomy ? getBlogPostCategories(post)[0] : void 0;

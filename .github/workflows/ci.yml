@@ -24,6 +24,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build and pack from a clean checkout
+        run: |
+          pnpm build
+          pnpm pack --pack-destination "$RUNNER_TEMP"
+
       - name: Lint
         run: pnpm lint
 
@@ -37,7 +42,16 @@ jobs:
         run: pnpm build
 
       - name: Verify committed package output
-        run: git diff --exit-code -- dist
+        run: |
+          git diff --exit-code HEAD -- dist
+          untracked=$(git ls-files --others -- dist)
+          if [ -n "$untracked" ]; then
+            printf 'Untracked build output:\n%s\n' "$untracked"
+            exit 1
+          fi
+
+      - name: Test packed consumer
+        run: pnpm test:consumer
 
       - name: Build playground
         run: pnpm dev:build
