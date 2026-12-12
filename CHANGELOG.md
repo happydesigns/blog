@@ -6,6 +6,12 @@
 - Apply one publication policy to lists, adjacent posts, direct links and feeds.
   Preserve release times and sort equal dates by ascending path.
 - Keep omitted flags public in the standard schema. Explicit null and stored
-  NULL flags require `includeNullPublished: true`. Review legacy data and
-  rebuild Content from source when upgrading from an earlier Git checkout.
+  NULL flags require a per-section `includeNullPublished: true`. A shared
+  collection stores the same values regardless of section settings. Rebuild
+  Content from source when upgrading from an earlier Git checkout.
+- Retain date-only UTC releases and default display-date ordering. Reject
+  invalid dates, time values without a zone and sub-millisecond precision.
+  Optional `publishedAt` ordering compares instants across UTC offsets.
+- Prepare Nuxt types on a clean build and refuse to pack missing, empty or
+  development-only module files.
 - Test the packaged module and both public subpaths in a separate Nuxt app.

@@ -1,14 +1,34 @@
-import { isBlogPostVisible } from "../../core";
-export function publicBlogQuery(query, section) {
-  if (!section.includeNullPublished)
-    return query.where("published", "IN", [1, "true"]);
-  return query.orWhere((group) => group.where("published", "IN", [1, "true"]).where("published", "IS NULL"));
+import { isBlogPostVisible, parseBlogReleaseTime } from "../../core";
+function candidates(query, section) {
+  const published = [1, "true"];
+  if (section.includeNullPublished !== true)
+    return query.where("published", "IN", published);
+  return query.orWhere((group) => group.where("published", "IN", published).where("published", "IS NULL"));
 }
-export function orderedPublicBlogQuery(query, section) {
-  const { sort } = section;
-  const result = publicBlogQuery(query, section).order(sort.field, sort.direction);
-  return sort.field === "path" ? result : result.order("path", "ASC");
+function visiblePost(row, section, now) {
+  const post = row.published === false || row.published === void 0 ? { ...row, published: null } : row;
+  return isBlogPostVisible(post, now, section) ? post : null;
 }
-export function matchesBlogSchedule({ status, publishedAt }) {
-  return isBlogPostVisible({ status, publishedAt });
+export async function readPublicBlogPost(query, section, now = /* @__PURE__ */ new Date()) {
+  const row = await candidates(query, section).first();
+  return row && visiblePost(row, section, now);
+}
+export async function readPublicBlogPosts(query, section, now = /* @__PURE__ */ new Date()) {
+  const { field, direction } = section.sort;
+  const result = candidates(query, section);
+  if (field !== "publishedAt")
+    result.order(field, direction);
+  if (field !== "path")
+    result.order("path", "ASC");
+  const posts = (await result.all()).map((row) => visiblePost(row, section, now)).filter((post) => post !== null);
+  if (field !== "publishedAt")
+    return posts;
+  return posts.map((post) => {
+    const time = parseBlogReleaseTime(post.publishedAt);
+    return { post, time: typeof time === "number" ? time : Number.NEGATIVE_INFINITY };
+  }).sort((a, b) => {
+    if (a.time === b.time)
+      return 0;
+    return direction === "ASC" ? a.time - b.time : b.time - a.time;
+  }).map(({ post }) => post);
 }

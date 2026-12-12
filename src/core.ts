@@ -114,7 +114,7 @@ export interface BlogPublication {
   title?: string
   description?: string
   date?: string | Date
-  publishedAt?: string | Date
+  publishedAt?: string | Date | null
   updatedAt?: string | Date
   published?: boolean | null
   status?: BlogPublicationStatus
@@ -253,11 +253,27 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
   return { sections }
 }
 
-function toTimestamp(value: unknown): number | null {
-  if (!(value instanceof Date) && typeof value !== 'string')
-    return null
-  const timestamp = new Date(value).getTime()
-  return Number.isFinite(timestamp) ? timestamp : null
+const releasePattern = /^(\d{4}-\d{2}-\d{2})(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/
+
+/** Epoch milliseconds, or a distinct result for an absent or malformed release. */
+export function parseBlogReleaseTime(value: unknown): number | 'missing' | 'invalid' {
+  if (value == null)
+    return 'missing'
+  if (value instanceof Date)
+    return Number.isFinite(value.getTime()) ? value.getTime() : 'invalid'
+  if (typeof value !== 'string')
+    return 'invalid'
+
+  // Validate the written day before applying the offset. Date.parse alone rolls
+  // some impossible dates into the next month and discards sub-milliseconds.
+  const day = releasePattern.exec(value)?.[1]
+  if (!day)
+    return 'invalid'
+  const midnight = new Date(day)
+  if (!Number.isFinite(midnight.getTime()) || !midnight.toISOString().startsWith(day))
+    return 'invalid'
+  const timestamp = value === day ? midnight.getTime() : Date.parse(value)
+  return Number.isFinite(timestamp) ? timestamp : 'invalid'
 }
 
 export function isBlogPostVisible(
@@ -265,14 +281,17 @@ export function isBlogPostVisible(
   now: Date = new Date(),
   { includeNullPublished = false }: Pick<BlogSectionOptions, 'includeNullPublished'> = {},
 ): boolean {
-  if (post.published === false || (post.published === null && !includeNullPublished) || post.status === 'draft')
+  const published = post.published === null
+    ? includeNullPublished === true
+    : post.published === undefined || post.published === true
+  if (!published)
     return false
-
-  const publishAt = toTimestamp(post.publishedAt)
-  if (post.publishedAt == null)
+  if (post.status != null && post.status !== 'published' && post.status !== 'scheduled')
+    return false
+  const publishAt = parseBlogReleaseTime(post.publishedAt)
+  if (publishAt === 'missing')
     return post.status !== 'scheduled'
-
-  return publishAt !== null && publishAt <= now.getTime()
+  return publishAt !== 'invalid' && publishAt <= now.getTime()
 }
 
 export function getBlogPostCategories(post: BlogPublication): string[] {

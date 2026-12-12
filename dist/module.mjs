@@ -27,9 +27,12 @@ const module$1 = defineNuxtModule({
     const resolver = createResolver(import.meta.url);
     const config = normalizeBlogConfig(options);
     nuxt.options.runtimeConfig.public.happydesignsBlog = config;
-    const strictCollections = new Set(Object.values(config.sections).filter((section) => !section.includeNullPublished).map((section) => section.collection));
     nuxt.hook("content:file:afterParse", ({ collection, content }) => {
-      if (strictCollections.has(collection.name) && content.published === null)
+      if (!("blogDefaultPublished" in collection))
+        return;
+      if (content.published === void 0 && collection.blogDefaultPublished === true)
+        content.published = true;
+      if (content.published != null && typeof content.published !== "boolean")
         content.published = false;
     });
     addComponentsDir({

@@ -4,7 +4,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { BlogPostDocument } from './useBlogPosts'
 import { computed, toValue } from 'vue'
 import { queryCollection, useAsyncData, useRoute } from '#imports'
-import { matchesBlogSchedule, orderedPublicBlogQuery } from '../../utils/publication'
+import { readPublicBlogPosts } from '../../utils/publication'
 import { useBlogSection } from './useBlogSection'
 
 export interface UseBlogSurroundOptions {
@@ -12,7 +12,7 @@ export interface UseBlogSurroundOptions {
   path?: MaybeRefOrGetter<string | undefined>
 }
 
-function toSurroundLink(post: BlogPostDocument | undefined): ContentSurroundLink | null {
+function toSurroundLink(post: Pick<BlogPostDocument, 'path' | 'title' | 'description'> | undefined): ContentSurroundLink | null {
   if (!post)
     return null
 
@@ -31,19 +31,10 @@ export function useBlogSurround(options: UseBlogSurroundOptions = {}) {
 
   return useAsyncData(asyncKey, async () => {
     const currentSection = section.value
-    const fields = [...new Set([
-      'path',
-      'title',
-      'description',
-      'published',
-      'status',
-      'publishedAt',
-      currentSection.sort.field,
-    ])] as Array<keyof BlogPostDocument>
     const query = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
 
-    const visiblePosts = (await orderedPublicBlogQuery(query, currentSection).select(...fields).all() as BlogPostDocument[])
-      .filter(matchesBlogSchedule)
+    const index = query.select('path', 'title', 'description', 'published', 'status', 'publishedAt')
+    const visiblePosts = await readPublicBlogPosts(index, currentSection)
     const currentIndex = visiblePosts.findIndex(post => post.path === path.value)
 
     if (currentIndex === -1)

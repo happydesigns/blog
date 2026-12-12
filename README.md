@@ -39,6 +39,10 @@ pnpm build
 pnpm pack
 ```
 
+The build prepares its own Nuxt types in a clean checkout. Packing checks
+the exports and runtime files first. If you ran the development stub build
+or the build failed, run `pnpm build` successfully before packing again.
+
 Copy `happydesigns-blog-0.1.0.tgz` into your app and run the following command
 there. These versions match the Nuxt 4.7.1 playground. If your app already
 provides a [Content database adapter](https://content.nuxt.com/docs/getting-started/installation),
@@ -282,40 +286,57 @@ Individual lists can override `itemsPerPage` or hide the controls with
 
 ## Publication rules
 
-The schema preserves the established `published` Boolean and adds an optional
-status model:
+Lists, taxonomy archives, adjacent links, public post pages, RSS and Atom
+use the same section policy. A section may opt into legacy rows even when
+another section using the same collection keeps the default policy.
 
-- `published: false` always hides a document.
-- `status: draft` hides a document.
-- `status: scheduled` becomes visible when `publishedAt` is reached.
-- `status: published` is visible unless `publishedAt` is still in the future.
-- An omitted `published` flag still defaults to true in the standard collection.
-  An explicit null is private by default. With an optional or nullable consumer
-  schema, an omitted flag can also be stored as SQL NULL and is then private.
-- Set `includeNullPublished: true` on a section only when its legacy NULL rows
-  are intended for publication. This also admits omissions stored as NULL.
-  Explicit false, draft status and release times still take precedence.
-  Pass the same option as the third argument of `isBlogPostVisible(post, now, options)`
-  when handling nullable records outside the module.
+| Source flag | Standard collection | Section with `includeNullPublished: true` |
+| --- | --- | --- |
+| Omitted | Eligible | Eligible |
+| Explicit `null` | Hidden | Eligible |
+| `false` | Hidden | Hidden |
+| `true` | Eligible | Eligible |
 
-Lists, surrounding navigation, and feeds use the configured section sort. Equal
-values are ordered by ascending path.
+Use `defineBlogCollection` with the module to preserve the omission default.
+When an application supplies an optional or nullable schema without a default,
+a missing flag can also be stored as SQL NULL. It then follows the explicit
+null row in the table. A Boolean default of true applies only to omissions.
+Section settings are evaluated when reading the rows. Changing them does not
+require reparsing every document.
 
-Use an ISO date for midnight UTC or an ISO timestamp with a UTC offset for a
-precise release. The default schema preserves release times, including fractional
-seconds. A missing release time hides scheduled posts. An invalid release time
-hides the post until corrected. Rebuild the Content database from source when
-upgrading so earlier date-only rows regain their original timestamps and
-explicit null flags are reprocessed. Static sites need a new build at or after
-the publication time.
-Preview access is deliberately not inferred from a query parameter.
+Eligibility still depends on status and release time. A draft, an unknown status
+or a malformed release stays hidden. A scheduled post needs a valid release.
+A published post or one without a status may omit the release. With a release
+set, the post becomes public at that instant. Use
+`isBlogPostVisible(post, now, { includeNullPublished: true })` only when
+custom queries also intend to admit legacy nulls. Preview access is never
+inferred from a query parameter.
+
+### Dates and ordering
+
+- A calendar date such as `2024-02-29` means midnight UTC.
+- A timestamp needs a valid day, `T`, hours and minutes and either `Z` or an
+  explicit `±HH:MM` offset. Seconds are optional. After seconds, one to three
+  fractional digits specify milliseconds, for example
+  `2026-08-15T14:00:00.001+02:00`. Invalid dates, local wall times without a
+  zone and finer precision are rejected. The core also accepts a valid
+  JavaScript `Date`.
+- `parseBlogReleaseTime(value)` from `@happydesigns/blog/core` returns epoch
+  milliseconds, `'missing'` for null or absent input and `'invalid'` for
+  malformed input. The epoch itself is a valid release.
+- The default sort remains `date` descending. This display field never schedules
+  a release. Set `sort: { field: 'publishedAt', direction: 'DESC' }` for
+  chronological release order across offsets. Missing releases sort last in
+  descending order and first in ascending order. Equal instants use ascending
+  document paths, as do equal display dates.
 
 ### Upgrade and data boundaries
 
 When moving from an earlier Git checkout, check documents with missing or null
-flags and audit any opt-in by collection. Use a clean Content rebuild and
-compare item links and GUIDs against the previous feed. The display date
-(`date`) orders posts by default. Only `publishedAt` sets a release time.
+flags and audit each section's opt-in. Rebuild Content once from source to
+replace rows with old Boolean defaults or truncated dates. Compare item links,
+GUIDs and Atom IDs against the previous feeds. Rebuild static pages and
+prerendered feeds when changing policy or reaching a release time.
 
 The module controls its pages, queries and feeds. Nuxt Content can also ship
 a client database containing source documents. Exclude private material at
@@ -331,7 +352,8 @@ pnpm verify
 ```
 
 The verification script lints, checks types, runs tests, builds the module,
-installs its tarball in a clean Nuxt 4.5.2 app and builds the playground.
+installs its tarball in a clean Nuxt 4.5.2 app, tests both directions of a
+section policy change with a warm Content cache and builds the playground.
 See `ARCHITECTURE.md` for ownership, Comark readiness, extension, and removal
 boundaries.
 

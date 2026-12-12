@@ -1,6 +1,6 @@
 import { computed, toValue } from "vue";
 import { queryCollection, useAsyncData } from "#imports";
-import { matchesBlogSchedule, orderedPublicBlogQuery, publicBlogQuery } from "../../utils/publication.js";
+import { readPublicBlogPosts } from "../../utils/publication.js";
 import { getBlogPostCategories, paginateBlogItems } from "../../../core";
 import { useBlogSection } from "./useBlogSection.js";
 export async function resolveBlogAuthors(posts, collection) {
@@ -31,22 +31,17 @@ export function useBlogPosts(options = {}) {
   ].join(":"));
   return useAsyncData(asyncKey, async () => {
     const currentSection = section.value;
-    const indexFields = [.../* @__PURE__ */ new Set([
-      "path",
-      "published",
-      "status",
-      "publishedAt",
-      "category",
-      "categories",
-      "tags",
-      "authors",
-      currentSection.sort.field
-    ])];
+    const now = /* @__PURE__ */ new Date();
     const indexQuery = queryCollection(currentSection.collection);
-    const visiblePosts = (await orderedPublicBlogQuery(indexQuery, currentSection).select(...indexFields).all()).filter(matchesBlogSchedule).filter((post) => !category.value || getBlogPostCategories(post).includes(category.value)).filter((post) => !tag.value || post.tags?.includes(tag.value)).filter((post) => !author.value || post.authors?.includes(author.value));
+    const index = indexQuery.select("path", "published", "status", "publishedAt", "category", "categories", "tags", "authors");
+    const visiblePosts = (await readPublicBlogPosts(index, currentSection, now)).filter((post) => !category.value || getBlogPostCategories(post).includes(category.value)).filter((post) => !tag.value || post.tags?.includes(tag.value)).filter((post) => !author.value || post.authors?.includes(author.value));
     const pagination = paginateBlogItems(visiblePosts, page.value, itemsPerPage.value);
     const selectedPaths = pagination.items.map((post) => post.path);
-    const pageDocuments = selectedPaths.length > 0 ? await publicBlogQuery(queryCollection(currentSection.collection), currentSection).where("path", "IN", selectedPaths).all() : [];
+    const pageDocuments = selectedPaths.length > 0 ? await readPublicBlogPosts(
+      queryCollection(currentSection.collection).where("path", "IN", selectedPaths),
+      currentSection,
+      now
+    ) : [];
     const documentsByPath = new Map(pageDocuments.map((post) => [post.path, post]));
     const paginatedPosts = selectedPaths.flatMap((path) => {
       const post = documentsByPath.get(path);
@@ -58,7 +53,6 @@ export function useBlogPosts(options = {}) {
       const categoryOptions = categoryKey && currentSection.features.taxonomy ? currentSection.features.taxonomy.categories[categoryKey] : void 0;
       return {
         ...post,
-        published: post.published === false ? null : post.published,
         resolvedBadge: categoryKey ? {
           label: categoryOptions?.label ?? categoryKey,
           color: categoryOptions?.color ?? "primary",

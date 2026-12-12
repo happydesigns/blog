@@ -15,7 +15,15 @@ export default defineBlogConfig({
       collection: 'news',
       basePath: '/news',
       title: 'News',
-      features: { syndication: false },
+      sort: { field: 'publishedAt' },
+      features: { syndication: { siteUrl: 'https://example.org' } },
+    },
+    legacy: {
+      collection: 'news',
+      includeNullPublished: true,
+      sort: { field: 'publishedAt', direction: 'ASC' },
+      routes: { post: false },
+      features: { syndication: { siteUrl: 'https://example.org' } },
     },
   },
 })

@@ -101,7 +101,7 @@ interface BlogPublication {
     title?: string;
     description?: string;
     date?: string | Date;
-    publishedAt?: string | Date;
+    publishedAt?: string | Date | null;
     updatedAt?: string | Date;
     published?: boolean | null;
     status?: BlogPublicationStatus;
@@ -127,10 +127,12 @@ interface BlogPaginationResult<T> {
 declare function defineBlogConfig<const T extends BlogModuleOptions>(config: T): T;
 declare function normalizeBasePath(path: string): string;
 declare function normalizeBlogConfig(options?: BlogModuleOptions): NormalizedBlogConfig;
+/** Epoch milliseconds, or a distinct result for an absent or malformed release. */
+declare function parseBlogReleaseTime(value: unknown): number | 'missing' | 'invalid';
 declare function isBlogPostVisible(post: BlogPublication, now?: Date, { includeNullPublished }?: Pick<BlogSectionOptions, 'includeNullPublished'>): boolean;
 declare function getBlogPostCategories(post: BlogPublication): string[];
 declare function paginateBlogItems<T>(items: T[], requestedPage: number, requestedItemsPerPage: number): BlogPaginationResult<T>;
 declare function joinBlogUrl(base: string, path: string): string;
 
-export { defineBlogConfig, getBlogPostCategories, isBlogPostVisible, joinBlogUrl, normalizeBasePath, normalizeBlogConfig, paginateBlogItems };
+export { defineBlogConfig, getBlogPostCategories, isBlogPostVisible, joinBlogUrl, normalizeBasePath, normalizeBlogConfig, paginateBlogItems, parseBlogReleaseTime };
 export type { BlogAuthorOptions, BlogCategoryOptions, BlogFeedOptions, BlogLabels, BlogListFeatureOptions, BlogModuleOptions, BlogPaginationResult, BlogPublication, BlogPublicationStatus, BlogSectionFeatures, BlogSectionOptions, BlogSectionRoutes, BlogSortDirection, BlogTaxonomyFeatureOptions, NormalizedBlogConfig, NormalizedBlogSection };

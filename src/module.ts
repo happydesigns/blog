@@ -58,13 +58,14 @@ export default defineNuxtModule<BlogModuleOptions>({
 
     ;(nuxt.options.runtimeConfig.public as Record<string, unknown>).happydesignsBlog = config
 
-    // Content applies the Boolean default to both missing and explicitly null values.
-    // Keep an explicit null private before it can become true in the default schema.
-    const strictCollections = new Set(Object.values(config.sections)
-      .filter(section => !section.includeNullPublished)
-      .map(section => section.collection))
+    // Parsed rows are cached per collection. Never bake a section's opt-in into them.
     nuxt.hook('content:file:afterParse', ({ collection, content }) => {
-      if (strictCollections.has(collection.name) && content.published === null)
+      if (!('blogDefaultPublished' in collection))
+        return
+      if (content.published === undefined && collection.blogDefaultPublished === true)
+        content.published = true
+      // Content coerces non-empty strings such as "false" to true for Boolean columns.
+      if (content.published != null && typeof content.published !== 'boolean')
         content.published = false
     })
 

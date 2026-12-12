@@ -3,7 +3,7 @@ import type { ZodObject, ZodRawShape } from 'zod'
 import type { BlogModuleOptions } from './core'
 import { defineCollection, property } from '@nuxt/content'
 import { z } from 'zod'
-import { normalizeBlogConfig } from './core'
+import { normalizeBlogConfig, parseBlogReleaseTime } from './core'
 
 export type BlogCollectionSource = string | {
   include: string
@@ -22,9 +22,11 @@ export interface DefineBlogCollectionOptions {
 export const blogPublicationSchema = z.object({
   date: z.date().optional(),
   // A bare z.date() becomes a SQL DATE in Nuxt Content and loses the release time.
-  publishedAt: z.union([z.date(), z.iso.date(), z.iso.datetime({ offset: true })]).optional(),
+  publishedAt: z.union([z.date(), z.string()])
+    .refine(value => typeof parseBlogReleaseTime(value) === 'number', 'Expected a valid release date or zoned timestamp with millisecond precision.')
+    .optional(),
   updatedAt: z.date().optional(),
-  published: z.boolean().default(true),
+  published: z.boolean().nullable().prefault(true),
   status: z.enum(['draft', 'scheduled', 'published']).optional(),
   categories: z.array(z.string()).optional(),
   tags: z.array(z.string()).optional(),
@@ -58,13 +60,19 @@ export function createBlogCollectionSchema(options: Pick<DefineBlogCollectionOpt
   return baseSchema.extend(options.schema ?? {})
 }
 
-export function defineBlogCollection(options: DefineBlogCollectionOptions) {
-  return defineCollection({
+export function defineBlogCollection(options: DefineBlogCollectionOptions): ReturnType<typeof defineCollection> {
+  const schema = createBlogCollectionSchema(options)
+  // SQL defaults in Content also apply to explicit null. Keep the default on
+  // the collection so parsing can apply it to omissions only, before caching.
+  const field = options.schema?.published
+  const blogDefaultPublished = !field || z.safeParse(field, undefined).data === true
+  const collection = defineCollection({
     type: 'page',
     source: options.source,
-    schema: createBlogCollectionSchema(options),
+    schema: blogDefaultPublished ? schema.extend({ published: z.boolean().optional() }) : schema,
     indexes: options.indexes ?? blogCollectionIndexes,
   })
+  return Object.assign(collection, { blogDefaultPublished })
 }
 
 export function defineBlogCollections<const T extends BlogModuleOptions>(

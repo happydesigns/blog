@@ -1,5 +1,5 @@
 import * as _nuxt_content from '@nuxt/content';
-import { CollectionIndex } from '@nuxt/content';
+import { CollectionIndex, defineCollection } from '@nuxt/content';
 import { ZodObject, ZodRawShape, z } from 'zod';
 import { BlogModuleOptions } from './core.mjs';
 
@@ -17,9 +17,9 @@ interface DefineBlogCollectionOptions {
 }
 declare const blogPublicationSchema: ZodObject<{
     date: z.ZodOptional<z.ZodDate>;
-    publishedAt: z.ZodOptional<z.ZodUnion<readonly [z.ZodDate, z.ZodISODate, z.ZodISODateTime]>>;
+    publishedAt: z.ZodOptional<z.ZodUnion<readonly [z.ZodDate, z.ZodString]>>;
     updatedAt: z.ZodOptional<z.ZodDate>;
-    published: z.ZodDefault<z.ZodBoolean>;
+    published: z.ZodPrefault<z.ZodNullable<z.ZodBoolean>>;
     status: z.ZodOptional<z.ZodEnum<{
         published: "published";
         draft: "draft";
@@ -30,9 +30,9 @@ declare const blogPublicationSchema: ZodObject<{
 }, z.core.$strip>;
 declare const blogPostSchema: ZodObject<{
     date: z.ZodOptional<z.ZodDate>;
-    publishedAt: z.ZodOptional<z.ZodUnion<readonly [z.ZodDate, z.ZodISODate, z.ZodISODateTime]>>;
+    publishedAt: z.ZodOptional<z.ZodUnion<readonly [z.ZodDate, z.ZodString]>>;
     updatedAt: z.ZodOptional<z.ZodDate>;
-    published: z.ZodDefault<z.ZodBoolean>;
+    published: z.ZodPrefault<z.ZodNullable<z.ZodBoolean>>;
     status: z.ZodOptional<z.ZodEnum<{
         published: "published";
         draft: "draft";
@@ -68,7 +68,7 @@ declare function createBlogCollectionSchema(options?: Pick<DefineBlogCollectionO
 }, z.core.$strip> | ZodObject<{
     [x: string]: z.core.$ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>;
 }, z.core.$strip>;
-declare function defineBlogCollection(options: DefineBlogCollectionOptions): _nuxt_content.DefinedCollection;
+declare function defineBlogCollection(options: DefineBlogCollectionOptions): ReturnType<typeof defineCollection>;
 declare function defineBlogCollections<const T extends BlogModuleOptions>(config: T, definitions: Record<string, DefineBlogCollectionOptions>): Record<string, _nuxt_content.DefinedCollection>;
 
 export { blogCollectionIndexes, blogPostSchema, blogPublicationSchema, createBlogCollectionSchema, defineBlogCollection, defineBlogCollections };

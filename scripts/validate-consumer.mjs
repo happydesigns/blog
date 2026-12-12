@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -86,6 +87,62 @@ async function article(file, title, date, content, publication = ['status: publi
   ].join('\n'))
 }
 
+async function configure(allowNotes) {
+  await write('blog.config.ts', `import { defineBlogConfig } from '@happydesigns/blog/core'
+
+export default defineBlogConfig({
+  sections: {
+    blog: { collection: 'article', title: 'Packed Blog', includeNullPublished: true },
+    history: { collection: 'history', includeNullPublished: ${!allowNotes} },
+    notes: { collection: 'note', includeNullPublished: ${allowNotes}, features: { syndication: { siteUrl: 'https://example.org' } } },
+    strict: { collection: 'strict' },
+    journal: {
+      collection: 'report',
+      routes: false,
+      locale: 'de',
+      features: { syndication: { rss: '/journal/rss.xml', atom: false, siteUrl: 'https://example.org/' } },
+    },
+    updates: {
+      collection: 'update',
+      includeNullPublished: true,
+      title: 'Packed Updates',
+      itemsPerPage: 1,
+      routes: { index: false },
+      features: {
+        list: { previewImages: false },
+        syndication: { atom: false },
+      },
+    },
+  },
+})
+`)
+}
+
+async function checkSection(read, section, articles) {
+  const paths = articles.filter(([, , status]) => status === 200).map(([slug]) => `/${section}/${slug}`)
+  for (const suffix of ['', '/rss.xml', '/atom.xml']) {
+    const route = `/${section}${suffix}`
+    const response = await read(route)
+    assert.equal(response.status, 200, route)
+    const output = await response.text()
+    for (const [slug, , status] of articles)
+      assert.equal(output.includes(`/${section}/${slug}`), status === 200, `${route} visibility for ${slug}`)
+    if (suffix === '/rss.xml' && section === 'notes') {
+      const ids = Array.from(output.matchAll(/<guid isPermaLink="true">([^<]+)<\/guid>/g), match => match[1])
+      assert.deepEqual(ids, paths.map(path => `https://example.org${path}`))
+      assert.match(output, /<pubDate>Sat, 15 Aug 2026 12:00:00 GMT<\/pubDate>/)
+    }
+  }
+  for (const [slug, , status] of articles) {
+    const route = `/${section}/${slug}`
+    const response = await read(route)
+    assert.equal(response.status, status, route)
+    if (status === 404)
+      assert(!(await response.text()).includes(`Body for ${slug}.`), route)
+  }
+  console.log(`PASS ${section} list, RSS, Atom and direct URLs: ${paths.join(', ')}`)
+}
+
 let server
 try {
   await mkdir(packageDir, { recursive: true })
@@ -100,6 +157,7 @@ try {
     type: 'module',
     packageManager: 'pnpm@11.20.0',
     dependencies: {
+      '@iconify-json/lucide': '1.2.165',
       '@happydesigns/blog': `file:${tarball}`,
       '@nuxt/content': '3.15.2',
       '@nuxt/ui': '4.10.0',
@@ -125,33 +183,7 @@ overrides:
   nitropack: 2.13.4
   vite: 8.2.1
 `)
-  await write('blog.config.ts', `import { defineBlogConfig } from '@happydesigns/blog/core'
-
-export default defineBlogConfig({
-  sections: {
-    blog: { collection: 'article', title: 'Packed Blog', includeNullPublished: true },
-    notes: { collection: 'note', features: { syndication: { siteUrl: 'https://example.org' } } },
-    strict: { collection: 'strict' },
-    journal: {
-      collection: 'report',
-      routes: false,
-      locale: 'de',
-      features: { syndication: { rss: '/journal/rss.xml', atom: false, siteUrl: 'https://example.org/' } },
-    },
-    updates: {
-      collection: 'update',
-      includeNullPublished: true,
-      title: 'Packed Updates',
-      itemsPerPage: 1,
-      routes: { index: false },
-      features: {
-        list: { previewImages: false },
-        syndication: { atom: false },
-      },
-    },
-  },
-})
-`)
+  await configure(false)
   await write('nuxt.config.ts', `import blog from './blog.config'
 
 export default defineNuxtConfig({
@@ -159,6 +191,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-08-15',
   css: ['~/assets/main.css'],
   ui: { fonts: false },
+  icon: { serverBundle: 'local', fallbackToApi: false },
 })
 `)
   await write('content.config.ts', `import { defineBlogCollections } from '@happydesigns/blog/content'
@@ -170,6 +203,7 @@ export default defineContentConfig({
   collections: defineBlogCollections(blog, {
     blog: { source: 'blog/**/*.md', schema: { published: z.boolean().nullish() } },
     notes: { source: 'notes/**/*.md' },
+    history: { source: 'history/**/*.md', schema: { published: z.boolean().default(true) } },
     strict: { source: 'strict/**/*.md', schema: { published: z.boolean().nullish() } },
     journal: { source: 'journal/article/**/*.md' },
     updates: { source: 'updates/**/*.md', schema: { published: z.boolean().optional() } },
@@ -208,21 +242,28 @@ console.log('PASS package root and both public subpaths resolved from installed 
 mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
 `)
   const notes = [
+    ['null-flag', ['published: null'], 404],
+    ['null-draft', ['published: null', 'status: draft'], 404],
+    ['null-later', ['published: null', 'publishedAt: "2026-08-15T12:00:00.001Z"'], 404],
+    ['bad-day', ['published: true', 'publishedAt: "2025-02-29"'], 404],
+    ['no-zone', ['published: true', 'publishedAt: "2025-01-01T09:00:00"'], 404],
+    ['too-precise', ['published: true', 'publishedAt: "2026-08-15T12:00:00.0001Z"'], 404],
+    ['flag-text', ['published: "false"'], 404],
     ['omitted', [], 200],
     ['released', ['published: true', 'status: scheduled', 'publishedAt: "2026-08-15T14:00:00+02:00"'], 200],
-    ['null-flag', ['published: null'], 404],
     ['hidden', ['published: false', 'status: published'], 404],
     ['draft', ['published: true', 'status: draft'], 404],
     ['later', ['published: true', 'status: scheduled', 'publishedAt: "2026-08-15T12:00:00.001Z"'], 404],
     ['future', ['published: true', 'status: published', 'publishedAt: "2026-08-15T12:01:00Z"'], 404],
   ]
+  const history = notes.map(([slug, flags, status]) => [slug, flags, slug === 'null-flag' ? 200 : status])
   const strict = [
     ['explicit', ['published: true'], 200],
     ['missing', [], 404],
     ['legacy-null', ['published: null'], 404],
     ['disabled', ['published: false'], 404],
   ]
-  for (const [section, articles] of Object.entries({ notes, strict })) {
+  for (const [section, articles] of Object.entries({ notes, history, strict })) {
     for (const [slug, flags] of articles)
       await article(`${section}/${slug}`, `Fixture ${slug}`, '2026-01-01', `Body for ${slug}.`, flags)
   }
@@ -261,30 +302,7 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
         assert.equal((await read(route)).status, 404, route)
       console.log('PASS RSS-only section keeps nested permalink GUIDs and leaves pages to the app')
     })(),
-    ...Object.entries({ notes, strict }).map(async ([section, articles]) => {
-      const paths = articles.filter(([, , status]) => status === 200).map(([slug]) => `/${section}/${slug}`)
-      for (const suffix of ['', '/rss.xml', '/atom.xml']) {
-        const route = `/${section}${suffix}`
-        const response = await read(route)
-        assert.equal(response.status, 200, route)
-        const output = await response.text()
-        for (const [slug, , status] of articles)
-          assert.equal(output.includes(`/${section}/${slug}`), status === 200, `${route} visibility for ${slug}`)
-        if (suffix === '/rss.xml' && section === 'notes') {
-          const ids = Array.from(output.matchAll(/<guid isPermaLink="true">([^<]+)<\/guid>/g), match => match[1])
-          assert.deepEqual(ids, paths.map(path => `https://example.org${path}`))
-          assert.match(output, /<pubDate>Sat, 15 Aug 2026 12:00:00 GMT<\/pubDate>/)
-        }
-      }
-      for (const [slug, , status] of articles) {
-        const route = `/${section}/${slug}`
-        const response = await read(route)
-        assert.equal(response.status, status, route)
-        if (status === 404)
-          assert(!(await response.text()).includes(`Body for ${slug}.`), route)
-      }
-      console.log(`PASS ${section} list, RSS, Atom and direct URLs: ${paths.join(', ')}`)
-    }),
+    ...Object.entries({ notes, history, strict }).map(([section, articles]) => checkSection(read, section, articles)),
     (async () => {
       const response = await read('/blog')
       assert.equal(response.status, 200)
@@ -352,6 +370,19 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
   for (const failure of failures)
     console.error(failure.reason)
   assert.equal(failures.length, 0, 'Packed consumer route checks failed')
+
+  // Rebuild the same app, swapping only the two opt-ins. Keep the Content cache.
+  const stopped = once(server, 'exit')
+  server.kill()
+  await stopped
+  await configure(true)
+  run('pnpm', ['exec', 'nuxt', 'build'], fixture)
+  const warm = await startServer()
+  server = warm.server
+  const readWarm = route => fetch(warm.url + route, { signal: AbortSignal.timeout(15_000) })
+  await checkSection(readWarm, 'notes', history)
+  await checkSection(readWarm, 'history', notes)
+  console.log('PASS warm Content rebuild switches both NULL policies without changing source files')
 }
 finally {
   server?.kill()
