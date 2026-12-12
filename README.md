@@ -25,13 +25,119 @@ content surround component. Drafts and scheduled posts that are not public are
 excluded. Set `show-surround="false"` on `HBlogPostPage` or replace the
 `surround` slot when a custom page composition owns that navigation.
 
-## Installation
+## Install and try one post
+
+Start with a Nuxt 4 app. The package is a Nuxt module with a collection helper.
+The application owns the content files. For review, use a local tarball of a
+pinned checkout. The first `0.1.0` release is pending.
+
+In the Blog repository, use Node 24.19.0 and pnpm 11.20.0 as in CI.
 
 ```bash
-pnpm add @happydesigns/blog @nuxt/content @nuxt/ui zod
+pnpm install --frozen-lockfile
+pnpm build
+pnpm pack
 ```
 
-Define the section configuration once:
+Copy `happydesigns-blog-0.1.0.tgz` into your app and run the following command
+there. These versions match the Nuxt 4.7.1 playground. If your app already
+provides a [Content database adapter](https://content.nuxt.com/docs/getting-started/installation),
+keep that adapter. For local SQLite, allow the `better-sqlite3` native build
+in your pnpm workspace. The Lucide package supplies icons locally.
+
+```bash
+pnpm add ./happydesigns-blog-0.1.0.tgz @nuxt/content@3.17.0 @nuxt/ui@4.13.2 @iconify-json/lucide@1.2.165 tailwindcss@4.3.5 zod@4.6.7 better-sqlite3@12.11.1
+```
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['@nuxt/content', '@nuxt/ui', '@happydesigns/blog'],
+  css: ['~/assets/main.css'],
+})
+```
+
+```css
+/* app/assets/main.css */
+@import "tailwindcss";
+@import "@nuxt/ui";
+```
+
+```vue
+<!-- app/app.vue -->
+<template>
+  <UApp><NuxtPage /></UApp>
+</template>
+```
+
+```ts
+// content.config.ts
+import { defineBlogCollection } from '@happydesigns/blog/content'
+import { defineContentConfig } from '@nuxt/content'
+
+export default defineContentConfig({
+  collections: { blog: defineBlogCollection({ source: 'blog/**/*.md' }) },
+})
+```
+
+```md
+---
+title: First post
+date: 2026-01-01
+published: true
+---
+
+## Welcome
+
+This is my first post.
+```
+
+Save that document as `content/blog/first.md`. Run `pnpm dev` and open
+`/blog`, `/blog/first`, `/blog/rss.xml` and `/blog/atom.xml`.
+The [Nuxt UI installation guide](https://ui.nuxt.com/docs/getting-started/installation/nuxt)
+covers integrating the CSS and app wrapper into an existing project.
+
+## Use an existing archive and article layout
+
+Keep the application's search, filters, pagination, article rendering and URL
+structure. Register a section with `routes: false` to supply RSS only. Remove
+the previous RSS handler for the same path. Set `siteUrl` to the same canonical
+origin used by the old feed before building, especially when prerendering.
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['@nuxt/content', '@nuxt/ui', '@happydesigns/blog'],
+  blog: {
+    sections: {
+      blog: {
+        collection: 'article',
+        routes: false,
+        title: 'Club news',
+        features: {
+          syndication: {
+            rss: '/blog/rss.xml',
+            atom: false,
+            siteUrl: 'https://example.org',
+          },
+        },
+      },
+    },
+  },
+})
+```
+
+Keep `article` as the collection name in `content.config.ts`. For example,
+`defineBlogCollection({ source: 'blog/article/**/*.md' })` keeps a document at
+`content/blog/article/first.md` under `/blog/article/first`. The RSS item link,
+permalink GUID and Atom ID use the site URL plus the document path. Custom
+pages must apply the publication rules themselves. Use the module composables
+or `isBlogPostVisible` from `@happydesigns/blog/core` and enforce any stricter
+editorial rules in the application.
+
+## Configure multiple sections
+
+Share one section definition between the module and Content configuration.
 
 ```ts
 // blog.config.ts
@@ -45,7 +151,6 @@ export default defineBlogConfig({
       title: 'Blog',
       features: {
         list: { previewImages: true },
-        authors: { collection: 'user' },
         taxonomy: {
           categories: {
             News: { label: 'News', color: 'primary' },
@@ -63,7 +168,7 @@ export default defineBlogConfig({
 })
 ```
 
-Install the module:
+Pass the sections to the module.
 
 ```ts
 // nuxt.config.ts
@@ -76,8 +181,7 @@ export default defineNuxtConfig({
 })
 ```
 
-Materialize the consumer-owned collections. Section keys are used here, while
-the returned object is keyed by each configured collection name:
+Match each section key with its source. The returned object uses collection names as keys.
 
 ```ts
 // content.config.ts
@@ -206,18 +310,28 @@ explicit null flags are reprocessed. Static sites need a new build at or after
 the publication time.
 Preview access is deliberately not inferred from a query parameter.
 
+### Upgrade and data boundaries
+
+When moving from an earlier Git checkout, check documents with missing or null
+flags and audit any opt-in by collection. Use a clean Content rebuild and
+compare item links and GUIDs against the previous feed. The display date
+(`date`) orders posts by default. Only `publishedAt` sets a release time.
+
+The module controls its pages, queries and feeds. Nuxt Content can also ship
+a client database containing source documents. Exclude private material at
+the source before building public artifacts. Do the same for drafts and
+future articles when their contents must stay private. Rebuild at release
+time to include newly eligible files.
+
 ## Development
 
 ```bash
-pnpm install
-pnpm dev:prepare
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm dev:build
+pnpm install --frozen-lockfile
+pnpm verify
 ```
 
+The verification script lints, checks types, runs tests, builds the module,
+installs its tarball in a clean Nuxt 4.5.2 app and builds the playground.
 See `ARCHITECTURE.md` for ownership, Comark readiness, extension, and removal
 boundaries.
 
