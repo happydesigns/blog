@@ -59,6 +59,8 @@ export interface BlogSectionOptions {
   description?: string
   locale?: string
   itemsPerPage?: number
+  /** Include legacy rows with a null publication flag after checking their status and release date. */
+  includeNullPublished?: boolean
   features?: BlogSectionFeatures
   /** @deprecated Use `features.list.previewImages`. */
   showPreviewImages?: boolean
@@ -88,6 +90,7 @@ export interface NormalizedBlogSection {
   description?: string
   locale: string
   itemsPerPage: number
+  includeNullPublished: boolean
   sort: {
     field: string
     direction: BlogSortDirection
@@ -231,6 +234,7 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
       description: input.description,
       locale: input.locale ?? 'en',
       itemsPerPage: input.itemsPerPage ?? 12,
+      includeNullPublished: input.includeNullPublished === true,
       sort: {
         field: input.sort?.field ?? 'date',
         direction: input.sort?.direction ?? 'DESC',
@@ -256,18 +260,19 @@ function toTimestamp(value: unknown): number | null {
   return Number.isFinite(timestamp) ? timestamp : null
 }
 
-export function isBlogPostVisible(post: BlogPublication, now: Date = new Date()): boolean {
-  if (post.published === false || post.status === 'draft')
+export function isBlogPostVisible(
+  post: BlogPublication,
+  now: Date = new Date(),
+  { includeNullPublished = false }: Pick<BlogSectionOptions, 'includeNullPublished'> = {},
+): boolean {
+  if (post.published === false || (post.published === null && !includeNullPublished) || post.status === 'draft')
     return false
 
   const publishAt = toTimestamp(post.publishedAt)
-  if (publishAt !== null && publishAt > now.getTime())
-    return false
+  if (post.publishedAt == null)
+    return post.status !== 'scheduled'
 
-  if (post.status === 'scheduled')
-    return publishAt !== null && publishAt <= now.getTime()
-
-  return true
+  return publishAt !== null && publishAt <= now.getTime()
 }
 
 export function getBlogPostCategories(post: BlogPublication): string[] {

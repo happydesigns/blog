@@ -21,7 +21,8 @@ export interface DefineBlogCollectionOptions {
 
 export const blogPublicationSchema = z.object({
   date: z.date().optional(),
-  publishedAt: z.date().optional(),
+  // A bare z.date() becomes a SQL DATE in Nuxt Content and loses the release time.
+  publishedAt: z.union([z.date(), z.iso.date(), z.iso.datetime({ offset: true })]).optional(),
   updatedAt: z.date().optional(),
   published: z.boolean().default(true),
   status: z.enum(['draft', 'scheduled', 'published']).optional(),

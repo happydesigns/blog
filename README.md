@@ -185,15 +185,25 @@ status model:
 - `status: draft` hides a document.
 - `status: scheduled` becomes visible when `publishedAt` is reached.
 - `status: published` is visible unless `publishedAt` is still in the future.
-- Legacy documents with a true, omitted, or null `published` flag follow the same status and date rules.
+- An omitted `published` flag still defaults to true in the standard collection.
+  An explicit null is private by default. With an optional or nullable consumer
+  schema, an omitted flag can also be stored as SQL NULL and is then private.
+- Set `includeNullPublished: true` on a section only when its legacy NULL rows
+  are intended for publication. This also admits omissions stored as NULL.
+  Explicit false, draft status and release times still take precedence.
+  Pass the same option as the third argument of `isBlogPostVisible(post, now, options)`
+  when handling nullable records outside the module.
 
 Lists, surrounding navigation, and feeds use the configured section sort. Equal
 values are ordered by ascending path.
 
-Nuxt Content stores the default `publishedAt` field as a calendar date. The
-visibility check includes the stored date as soon as it is reached.
-Scheduled publication on a statically
-generated site still requires a new build at or after the publication time.
+Use an ISO date for midnight UTC or an ISO timestamp with a UTC offset for a
+precise release. The default schema preserves release times, including fractional
+seconds. A missing release time hides scheduled posts. An invalid release time
+hides the post until corrected. Rebuild the Content database from source when
+upgrading so earlier date-only rows regain their original timestamps and
+explicit null flags are reprocessed. Static sites need a new build at or after
+the publication time.
 Preview access is deliberately not inferred from a query parameter.
 
 ## Development

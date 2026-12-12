@@ -42,7 +42,7 @@ export function useBlogSurround(options: UseBlogSurroundOptions = {}) {
     ])] as Array<keyof BlogPostDocument>
     const query = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
 
-    const visiblePosts = (await orderedPublicBlogQuery(query, currentSection.sort).select(...fields).all() as BlogPostDocument[])
+    const visiblePosts = (await orderedPublicBlogQuery(query, currentSection).select(...fields).all() as BlogPostDocument[])
       .filter(matchesBlogSchedule)
     const currentIndex = visiblePosts.findIndex(post => post.path === path.value)
 

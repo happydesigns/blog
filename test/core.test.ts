@@ -12,9 +12,20 @@ describe('publication visibility', () => {
 
   it('preserves legacy published documents', () => {
     expect(isBlogPostVisible({}, now)).toBe(true)
-    expect(isBlogPostVisible({ published: null }, now)).toBe(true)
+    expect(isBlogPostVisible({ published: null }, now)).toBe(false)
+    expect(isBlogPostVisible({ published: null }, now, { includeNullPublished: true })).toBe(true)
     expect(isBlogPostVisible({ published: true }, now)).toBe(true)
     expect(isBlogPostVisible({ published: false }, now)).toBe(false)
+  })
+
+  it('keeps vetoes and release instants authoritative with legacy flags enabled', () => {
+    const options = { includeNullPublished: true }
+    expect(isBlogPostVisible({ published: false, status: 'published' }, now, options)).toBe(false)
+    expect(isBlogPostVisible({ published: null, status: 'draft' }, now, options)).toBe(false)
+    expect(isBlogPostVisible({ published: null, status: 'scheduled' }, now, options)).toBe(false)
+    expect(isBlogPostVisible({ published: null, publishedAt: '2026-08-15T14:00:00.001+02:00' }, now, options)).toBe(false)
+    expect(isBlogPostVisible({ published: null, publishedAt: '2026-08-15T14:00:00+02:00' }, now, options)).toBe(true)
+    expect(isBlogPostVisible({ published: true, publishedAt: 'invalid' }, now, options)).toBe(false)
   })
 
   it('handles drafts and scheduled publication consistently', () => {

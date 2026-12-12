@@ -24,7 +24,7 @@ export function useBlogPost(options: UseBlogPostOptions = {}) {
 
   return useAsyncData(asyncKey, async () => {
     const query = queryCollection(section.value.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
-    const post = await (preview.value ? query : publicBlogQuery(query)).path(path.value).first()
+    const post = await (preview.value ? query : publicBlogQuery(query, section.value)).path(path.value).first()
     if (!post)
       return null
     if (!preview.value && !matchesBlogSchedule(post))

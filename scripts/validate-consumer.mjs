@@ -44,7 +44,7 @@ async function startServer() {
       socket.close(error => error ? reject(error) : resolve(port))
     })
   })
-  const server = spawn(process.execPath, ['.output/server/index.mjs'], {
+  const server = spawn(process.execPath, ['--import', './clock.mjs', '.output/server/index.mjs'], {
     cwd: fixture,
     env: { ...env, NITRO_HOST: '127.0.0.1', NITRO_PORT: String(port) },
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -129,9 +129,12 @@ overrides:
 
 export default defineBlogConfig({
   sections: {
-    blog: { collection: 'article', title: 'Packed Blog' },
+    blog: { collection: 'article', title: 'Packed Blog', includeNullPublished: true },
+    notes: { collection: 'note', features: { syndication: { siteUrl: 'https://example.org' } } },
+    strict: { collection: 'strict' },
     updates: {
       collection: 'update',
+      includeNullPublished: true,
       title: 'Packed Updates',
       itemsPerPage: 1,
       routes: { index: false },
@@ -160,6 +163,8 @@ import blog from './blog.config'
 export default defineContentConfig({
   collections: defineBlogCollections(blog, {
     blog: { source: 'blog/**/*.md', schema: { published: z.boolean().nullish() } },
+    notes: { source: 'notes/**/*.md' },
+    strict: { source: 'strict/**/*.md', schema: { published: z.boolean().nullish() } },
     updates: { source: 'updates/**/*.md', schema: { published: z.boolean().optional() } },
   }),
 })
@@ -192,6 +197,28 @@ for (const name of ['@happydesigns/blog', '@happydesigns/blog/core', '@happydesi
 }
 console.log('PASS package root and both public subpaths resolved from installed tarball')
 `)
+  await write('clock.mjs', `import { mock } from 'node:test'
+mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
+`)
+  const notes = [
+    ['omitted', [], 200],
+    ['released', ['published: true', 'status: scheduled', 'publishedAt: "2026-08-15T14:00:00+02:00"'], 200],
+    ['null-flag', ['published: null'], 404],
+    ['hidden', ['published: false', 'status: published'], 404],
+    ['draft', ['published: true', 'status: draft'], 404],
+    ['later', ['published: true', 'status: scheduled', 'publishedAt: "2026-08-15T12:00:00.001Z"'], 404],
+    ['future', ['published: true', 'status: published', 'publishedAt: "2026-08-15T12:01:00Z"'], 404],
+  ]
+  const strict = [
+    ['explicit', ['published: true'], 200],
+    ['missing', [], 404],
+    ['legacy-null', ['published: null'], 404],
+    ['disabled', ['published: false'], 404],
+  ]
+  for (const [section, articles] of Object.entries({ notes, strict })) {
+    for (const [slug, flags] of articles)
+      await article(`${section}/${slug}`, `Fixture ${slug}`, '2026-01-01', `Body for ${slug}.`, flags)
+  }
   await article('blog/first', 'First packed blog article', '2026-01-01', 'Body unique to the first section.')
   const publicPaths = ['a-legacy', 'z-omitted', 'first']
   const hiddenPaths = ['disabled', 'future', 'undated-schedule']
@@ -212,6 +239,30 @@ console.log('PASS package root and both public subpaths resolved from installed 
   server = started.server
   const read = route => fetch(started.url + route, { signal: AbortSignal.timeout(15_000) })
   const checks = await Promise.allSettled([
+    ...Object.entries({ notes, strict }).map(async ([section, articles]) => {
+      const paths = articles.filter(([, , status]) => status === 200).map(([slug]) => `/${section}/${slug}`)
+      for (const suffix of ['', '/rss.xml', '/atom.xml']) {
+        const route = `/${section}${suffix}`
+        const response = await read(route)
+        assert.equal(response.status, 200, route)
+        const output = await response.text()
+        for (const [slug, , status] of articles)
+          assert.equal(output.includes(`/${section}/${slug}`), status === 200, `${route} visibility for ${slug}`)
+        if (suffix === '/rss.xml' && section === 'notes') {
+          const ids = Array.from(output.matchAll(/<guid isPermaLink="true">([^<]+)<\/guid>/g), match => match[1])
+          assert.deepEqual(ids, paths.map(path => `https://example.org${path}`))
+          assert.match(output, /<pubDate>Sat, 15 Aug 2026 12:00:00 GMT<\/pubDate>/)
+        }
+      }
+      for (const [slug, , status] of articles) {
+        const route = `/${section}/${slug}`
+        const response = await read(route)
+        assert.equal(response.status, status, route)
+        if (status === 404)
+          assert(!(await response.text()).includes(`Body for ${slug}.`), route)
+      }
+      console.log(`PASS ${section} list, RSS, Atom and direct URLs: ${paths.join(', ')}`)
+    }),
     (async () => {
       const response = await read('/blog')
       assert.equal(response.status, 200)

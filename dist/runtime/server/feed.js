@@ -89,7 +89,7 @@ export default defineEventHandler(async (event) => {
   const { section, format } = findSection(event, requestUrl.pathname);
   const siteUrl = section.features.syndication && section.features.syndication.siteUrl ? section.features.syndication.siteUrl : requestUrl.origin;
   const query = queryCollection(event, section.collection);
-  const posts = (await orderedPublicBlogQuery(query, section.sort).all()).filter(matchesBlogSchedule);
+  const posts = (await orderedPublicBlogQuery(query, section).all()).filter(matchesBlogSchedule);
   if (format === "rss") {
     setHeader(event, "content-type", "application/rss+xml; charset=utf-8");
     return renderRss(section, posts, siteUrl);

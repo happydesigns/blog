@@ -17,7 +17,7 @@ interface DefineBlogCollectionOptions {
 }
 declare const blogPublicationSchema: ZodObject<{
     date: z.ZodOptional<z.ZodDate>;
-    publishedAt: z.ZodOptional<z.ZodDate>;
+    publishedAt: z.ZodOptional<z.ZodUnion<readonly [z.ZodDate, z.ZodISODate, z.ZodISODateTime]>>;
     updatedAt: z.ZodOptional<z.ZodDate>;
     published: z.ZodDefault<z.ZodBoolean>;
     status: z.ZodOptional<z.ZodEnum<{
@@ -30,7 +30,7 @@ declare const blogPublicationSchema: ZodObject<{
 }, z.core.$strip>;
 declare const blogPostSchema: ZodObject<{
     date: z.ZodOptional<z.ZodDate>;
-    publishedAt: z.ZodOptional<z.ZodDate>;
+    publishedAt: z.ZodOptional<z.ZodUnion<readonly [z.ZodDate, z.ZodISODate, z.ZodISODateTime]>>;
     updatedAt: z.ZodOptional<z.ZodDate>;
     published: z.ZodDefault<z.ZodBoolean>;
     status: z.ZodOptional<z.ZodEnum<{

@@ -85,7 +85,7 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
     ])] as Array<keyof BlogPostDocument>
     const indexQuery = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
 
-    const visiblePosts = (await orderedPublicBlogQuery(indexQuery, currentSection.sort).select(...indexFields).all() as BlogPostDocument[])
+    const visiblePosts = (await orderedPublicBlogQuery(indexQuery, currentSection).select(...indexFields).all() as BlogPostDocument[])
       .filter(matchesBlogSchedule)
       .filter(post => !category.value || getBlogPostCategories(post).includes(category.value))
       .filter(post => !tag.value || post.tags?.includes(tag.value))
@@ -94,7 +94,7 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
     const pagination = paginateBlogItems(visiblePosts, page.value, itemsPerPage.value)
     const selectedPaths = pagination.items.map(post => post.path)
     const pageDocuments = selectedPaths.length > 0
-      ? await publicBlogQuery(queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>)
+      ? await publicBlogQuery(queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>, currentSection)
           .where('path', 'IN', selectedPaths)
           .all()
       : []

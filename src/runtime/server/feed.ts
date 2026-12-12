@@ -114,7 +114,7 @@ export default defineEventHandler(async (event) => {
     ? section.features.syndication.siteUrl
     : requestUrl.origin
   const query = (queryCollection as QueryCollectionWithEvent)(event, section.collection as keyof Collections) as unknown as CollectionQueryBuilder<FeedPost>
-  const posts = (await orderedPublicBlogQuery(query, section.sort).all())
+  const posts = (await orderedPublicBlogQuery(query, section).all())
     .filter(matchesBlogSchedule)
 
   if (format === 'rss') {

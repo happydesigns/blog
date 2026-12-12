@@ -67,6 +67,7 @@ function normalizeBlogConfig(options = {}) {
       description: input.description,
       locale: input.locale ?? "en",
       itemsPerPage: input.itemsPerPage ?? 12,
+      includeNullPublished: input.includeNullPublished === true,
       sort: {
         field: input.sort?.field ?? "date",
         direction: input.sort?.direction ?? "DESC"
@@ -89,15 +90,13 @@ function toTimestamp(value) {
   const timestamp = new Date(value).getTime();
   return Number.isFinite(timestamp) ? timestamp : null;
 }
-function isBlogPostVisible(post, now = /* @__PURE__ */ new Date()) {
-  if (post.published === false || post.status === "draft")
+function isBlogPostVisible(post, now = /* @__PURE__ */ new Date(), { includeNullPublished = false } = {}) {
+  if (post.published === false || post.published === null && !includeNullPublished || post.status === "draft")
     return false;
   const publishAt = toTimestamp(post.publishedAt);
-  if (publishAt !== null && publishAt > now.getTime())
-    return false;
-  if (post.status === "scheduled")
-    return publishAt !== null && publishAt <= now.getTime();
-  return true;
+  if (post.publishedAt == null)
+    return post.status !== "scheduled";
+  return publishAt !== null && publishAt <= now.getTime();
 }
 function getBlogPostCategories(post) {
   return [.../* @__PURE__ */ new Set([

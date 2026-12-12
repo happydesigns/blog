@@ -12,7 +12,7 @@ export function useBlogPost(options = {}) {
   const asyncKey = computed(() => `happydesigns-blog:${sectionKey.value}:post:${path.value}:${preview.value}`);
   return useAsyncData(asyncKey, async () => {
     const query = queryCollection(section.value.collection);
-    const post = await (preview.value ? query : publicBlogQuery(query)).path(path.value).first();
+    const post = await (preview.value ? query : publicBlogQuery(query, section.value)).path(path.value).first();
     if (!post)
       return null;
     if (!preview.value && !matchesBlogSchedule(post))

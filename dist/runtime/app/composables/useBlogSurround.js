@@ -28,7 +28,7 @@ export function useBlogSurround(options = {}) {
       currentSection.sort.field
     ])];
     const query = queryCollection(currentSection.collection);
-    const visiblePosts = (await orderedPublicBlogQuery(query, currentSection.sort).select(...fields).all()).filter(matchesBlogSchedule);
+    const visiblePosts = (await orderedPublicBlogQuery(query, currentSection).select(...fields).all()).filter(matchesBlogSchedule);
     const currentIndex = visiblePosts.findIndex((post) => post.path === path.value);
     if (currentIndex === -1)
       return [null, null];
