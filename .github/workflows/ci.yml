@@ -24,6 +24,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build and pack from a clean checkout
+        run: |
+          pnpm build
+          pnpm pack --pack-destination "$RUNNER_TEMP"
+
       - name: Lint
         run: pnpm lint
 

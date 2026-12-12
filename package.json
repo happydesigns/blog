@@ -59,7 +59,8 @@
     "playground"
   ],
   "scripts": {
-    "build": "nuxt-module-build build",
+    "build": "nuxt-module-build prepare && nuxt-module-build build",
+    "prepack": "node scripts/check-dist.mjs",
     "clean:dist": "node scripts/clean-dist.mjs",
     "dev": "pnpm dev:prepare && nuxt dev playground",
     "dev:build": "nuxt build playground",
