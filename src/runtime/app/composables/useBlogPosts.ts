@@ -4,7 +4,8 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { BlogPublication } from '../../../core'
 import { computed, toValue } from 'vue'
 import { queryCollection, useAsyncData } from '#imports'
-import { getBlogPostCategories, isBlogPostVisible, paginateBlogItems } from '../../../core'
+import { readPublicBlogPosts } from '../../utils/publication'
+import { getBlogPostCategories, paginateBlogItems } from '../../../core'
 import { useBlogSection } from './useBlogSection'
 
 export type BlogPostDocument = PageCollectionItemBase & BlogPublication & {
@@ -34,7 +35,7 @@ interface AuthorRecord extends CollectionItemBase {
   avatar?: UserProps['avatar']
 }
 
-export async function resolveBlogAuthors(posts: BlogPostDocument[], collection: string | false) {
+export async function resolveBlogAuthors(posts: BlogPostDocument[], collection: string | false): Promise<Map<string, UserProps>> {
   if (!collection)
     return new Map<string, UserProps>()
 
@@ -71,23 +72,11 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
 
   return useAsyncData(asyncKey, async () => {
     const currentSection = section.value
-    const indexFields = [...new Set([
-      'path',
-      'published',
-      'status',
-      'publishedAt',
-      'category',
-      'categories',
-      'tags',
-      'authors',
-      currentSection.sort.field,
-    ])] as Array<keyof BlogPostDocument>
-    let indexQuery = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
-    indexQuery = indexQuery.where('published', '=', true)
-    indexQuery = indexQuery.order(currentSection.sort.field as keyof BlogPostDocument & string, currentSection.sort.direction)
+    const now = new Date()
+    const indexQuery = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
 
-    const visiblePosts = (await indexQuery.select(...indexFields).all() as BlogPostDocument[])
-      .filter(post => isBlogPostVisible(post))
+    const index = indexQuery.select('path', 'published', 'status', 'publishedAt', 'category', 'categories', 'tags', 'authors')
+    const visiblePosts = (await readPublicBlogPosts(index, currentSection, now))
       .filter(post => !category.value || getBlogPostCategories(post).includes(category.value))
       .filter(post => !tag.value || post.tags?.includes(tag.value))
       .filter(post => !author.value || post.authors?.includes(author.value))
@@ -95,9 +84,12 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
     const pagination = paginateBlogItems(visiblePosts, page.value, itemsPerPage.value)
     const selectedPaths = pagination.items.map(post => post.path)
     const pageDocuments = selectedPaths.length > 0
-      ? await (queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>)
-          .where('path', 'IN', selectedPaths)
-          .all()
+      ? await readPublicBlogPosts(
+          (queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>)
+            .where('path', 'IN', selectedPaths),
+          currentSection,
+          now,
+        )
       : []
     const documentsByPath = new Map(pageDocuments.map(post => [post.path, post]))
     const paginatedPosts = selectedPaths.flatMap((path) => {

@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+- Provide configurable Nuxt Content sections with optional pages, RSS and Atom.
+- Respect the Nuxt app mount path in feed routing, discovery and fallback
+  article URLs. Keep explicit canonical bases and their feed IDs unchanged.
+- Apply one publication policy to lists, adjacent posts, direct links and feeds.
+  Preserve release times and sort equal dates by ascending path.
+- Keep omitted flags public in the standard schema. Explicit null and stored
+  NULL flags require a per-section `includeNullPublished: true`. A shared
+  collection stores the same values regardless of section settings. Rebuild
+  Content from source when upgrading from an earlier Git checkout.
+- Retain date-only UTC releases and default display-date ordering. Reject
+  invalid dates, time values without a zone and sub-millisecond precision.
+  Optional `publishedAt` ordering compares instants across UTC offsets.
+- Prepare Nuxt types on a clean build and refuse to pack missing, empty or
+  development-only module files or mismatched package metadata.
+- Generate `dist/` during the build and ship it in the npm tarball. Direct
+  Git consumers should keep their previous pin until switching to a built
+  package.
+- Stage the tarball and changelogen notes at the selected manifest version.
+  `pnpm release` now prepares local files only.
+- Test the packaged module and both public subpaths in a separate Nuxt app.
