@@ -88,7 +88,8 @@ async function article(file, title, date, content, publication = ['status: publi
 }
 
 async function configure(allowNotes) {
-  await write('blog.config.ts', `import { defineBlogConfig } from '@happydesigns/blog/core'
+  await write('blog.config.ts', `import type { ModuleOptions } from '@happydesigns/blog'
+import { defineBlogConfig } from '@happydesigns/blog/core'
 
 export default defineBlogConfig({
   sections: {
@@ -114,7 +115,7 @@ export default defineBlogConfig({
       },
     },
   },
-})
+}) satisfies ModuleOptions
 `)
 }
 
@@ -281,7 +282,15 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
   await article('updates/private-draft', 'Unpublished draft marker', '2026-03-01', 'Draft body marker.', ['published: true', 'status: draft'])
 
   run('pnpm', ['install', '--no-frozen-lockfile', '--prefer-offline'], fixture)
+  const built = await readdir(join(root, 'dist'), { recursive: true })
+  const installed = await readdir(join(fixture, 'node_modules/@happydesigns/blog/dist'), { recursive: true })
+  assert.deepEqual(installed.sort(), built.sort(), 'Installed tarball must contain the complete dist tree')
   run(process.execPath, ['exports.mjs'], fixture)
+  run(process.execPath, [
+    fileURLToPath(import.meta.resolve('typescript/bin/tsc')),
+    '--noEmit', '--strict', '--skipLibCheck', '--module', 'preserve', 'content.config.ts',
+  ], fixture)
+  console.log('PASS installed dist inventory and TypeScript imports for all three public exports')
   run('pnpm', ['exec', 'nuxt', 'build'], fixture)
 
   const started = await startServer()

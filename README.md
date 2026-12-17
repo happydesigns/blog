@@ -41,9 +41,16 @@ pnpm build
 pnpm pack
 ```
 
-The build prepares its own Nuxt types in a clean checkout. Packing checks
-the exports and runtime files first. If you ran the development stub build
-or the build failed, run `pnpm build` successfully before packing again.
+The build prepares its own Nuxt types and generates `dist/` in a clean
+checkout. Git omits that directory. The npm tarball includes the compiled
+module, runtime files and declarations. Packing checks the build first.
+After a failed build or a development stub build, run `pnpm build` again
+before packing.
+
+Apps using a direct Git dependency need an older commit that includes
+`dist/`. Keep that pin until you can install the built tarball or the
+published version. To roll back, restore the previous dependency and lockfile
+together and run `pnpm install --frozen-lockfile`.
 
 Copy `happydesigns-blog-0.1.0.tgz` into your app and run the following command
 there. These versions match the Nuxt 4.7.1 playground. If your app already
@@ -371,9 +378,11 @@ pnpm install --frozen-lockfile
 pnpm verify
 ```
 
-The verification script lints, checks types, runs tests, builds the module,
-installs its tarball in a clean Nuxt 4.5.2 app, tests both directions of a
-section policy change with a warm Content cache and builds the playground.
+The verification script lints, checks types, runs tests and builds the module.
+It installs the tarball in a clean Nuxt 4.5.2 app, compares the installed
+`dist/` inventory with the build, and checks runtime and TypeScript imports
+for all three public exports. It also tests both directions of a section
+policy change with a warm Content cache and builds the playground.
 See `ARCHITECTURE.md` for ownership, Comark readiness, extension, and removal
 boundaries.
 

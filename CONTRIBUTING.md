@@ -22,15 +22,16 @@ pnpm test:consumer
 pnpm dev:build
 ```
 
-Compare generated `dist` files with the Node version pinned in
-`.github/workflows/ci.yml` and the pnpm version in `package.json`.
+Use the Node version pinned in `.github/workflows/ci.yml` and the pnpm version
+in `package.json`. Keep generated `dist/` files out of Git. CI starts from a
+checkout without `dist/`. The packed consumer checks the installed files
+against the build and exercises the public JavaScript and TypeScript imports.
 
 ## Prepare a release
 
 Start from a clean checkout with complete history and tags. Set the intended
 version in `package.json` and put the matching user-facing notes first in
-`CHANGELOG.md`. The initial version is already set to `0.1.0`. Rebuild and
-review any changes to tracked `dist` before preparing a candidate.
+`CHANGELOG.md`. The initial version is already set to `0.1.0`.
 
 ```bash
 pnpm install --frozen-lockfile

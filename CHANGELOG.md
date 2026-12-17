@@ -16,6 +16,9 @@
   Optional `publishedAt` ordering compares instants across UTC offsets.
 - Prepare Nuxt types on a clean build and refuse to pack missing, empty or
   development-only module files or mismatched package metadata.
+- Generate `dist/` during the build and ship it in the npm tarball. Direct
+  Git consumers should keep their previous pin until switching to a built
+  package.
 - Stage the tarball and changelogen notes at the selected manifest version.
   `pnpm release` now prepares local files only.
 - Test the packaged module and both public subpaths in a separate Nuxt app.
