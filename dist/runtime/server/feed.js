@@ -15,14 +15,14 @@ function publicationDate(post) {
   }
   return /* @__PURE__ */ new Date(0);
 }
-function findSection(event, path) {
-  const config = useRuntimeConfig(event).public.happydesignsBlog;
+function findSection(config, baseURL, path) {
   for (const section of Object.values(config.sections)) {
-    if (!section.features.syndication)
+    const feed = section.features.syndication;
+    if (!feed)
       continue;
-    if (section.features.syndication.rss === path)
+    if (feed.rss && joinBlogUrl(baseURL, feed.rss) === path)
       return { section, format: "rss" };
-    if (section.features.syndication.atom === path)
+    if (feed.atom && joinBlogUrl(baseURL, feed.atom) === path)
       return { section, format: "atom" };
   }
   throw createError({ statusCode: 404, statusMessage: "Feed not found" });
@@ -86,8 +86,10 @@ function renderAtom(section, posts, siteUrl) {
 }
 export default defineEventHandler(async (event) => {
   const requestUrl = getRequestURL(event);
-  const { section, format } = findSection(event, requestUrl.pathname);
-  const siteUrl = section.features.syndication && section.features.syndication.siteUrl ? section.features.syndication.siteUrl : requestUrl.origin;
+  const runtime = useRuntimeConfig(event);
+  const config = runtime.public.happydesignsBlog;
+  const { section, format } = findSection(config, runtime.app.baseURL, requestUrl.pathname);
+  const siteUrl = section.features.syndication && section.features.syndication.siteUrl ? section.features.syndication.siteUrl : joinBlogUrl(requestUrl.origin, runtime.app.baseURL);
   const query = queryCollection(event, section.collection);
   const posts = await readPublicBlogPosts(query, section);
   if (format === "rss") {

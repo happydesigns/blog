@@ -139,6 +139,24 @@ pages must apply the publication rules themselves. Use the module composables
 or `isBlogPostVisible` from `@happydesigns/blog/core` and enforce any stricter
 editorial rules in the application.
 
+### Mount paths and Cloudflare D1
+
+Keep section and feed paths relative to the Nuxt app, for example `/blog` and
+`/blog/rss.xml`. With [`app.baseURL`](https://nuxt.com/docs/4.x/api/nuxt-config#baseurl)
+set to `/preview/`, the RSS endpoint and its discovery link are both
+`/preview/blog/rss.xml`. Without `siteUrl`, feed URLs use the request origin
+and app prefix. An explicit `siteUrl` is the full canonical base. Include
+any permanent mount path there. Keep the original base on temporary previews
+to preserve article URLs, RSS GUIDs and Atom IDs.
+
+For Workers with [Nuxt Content and D1](https://content.nuxt.com/docs/getting-started/configuration#d1),
+test the first request against an empty, isolated database. Check the article
+and feed contents even if the list returns HTTP 200. With Nuxt 4.7.1, Content
+3.17.0 and Nitro 2.14.0, the local Worker imported the database at `/`.
+Under `/preview/`, Content requested the SQL dump at the root and the import
+failed even in a plain Nuxt Content app. Use a separate host at `/` for this
+combination until your deployment passes a cold import at its intended prefix.
+
 ## Configure multiple sections
 
 Share one section definition between the module and Content configuration.

@@ -1,17 +1,24 @@
 <script setup>
-import { useHead, useSeoMeta } from "#imports";
+import { useHead, useRuntimeConfig, useSeoMeta } from "#imports";
+import { joinBlogUrl } from "../../../core";
 import { useBlogSection } from "../composables/useBlogSection";
 defineOptions({ name: "HBlogIndexPage" });
 const { section } = useBlogSection();
+const { baseURL } = useRuntimeConfig().app;
 useSeoMeta({
   title: () => section.value.title,
   description: () => section.value.description
 });
 useHead({
-  link: () => section.value.features.syndication ? [
-    ...section.value.features.syndication.rss ? [{ rel: "alternate", type: "application/rss+xml", href: section.value.features.syndication.rss, title: `${section.value.title} RSS` }] : [],
-    ...section.value.features.syndication.atom ? [{ rel: "alternate", type: "application/atom+xml", href: section.value.features.syndication.atom, title: `${section.value.title} Atom` }] : []
-  ] : []
+  link: () => {
+    const feed = section.value.features.syndication;
+    if (!feed)
+      return [];
+    return [
+      ...feed.rss ? [{ rel: "alternate", type: "application/rss+xml", href: joinBlogUrl(baseURL, feed.rss), title: `${section.value.title} RSS` }] : [],
+      ...feed.atom ? [{ rel: "alternate", type: "application/atom+xml", href: joinBlogUrl(baseURL, feed.atom), title: `${section.value.title} Atom` }] : []
+    ];
+  }
 });
 </script>
 

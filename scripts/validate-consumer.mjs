@@ -36,7 +36,7 @@ async function write(file, contents) {
   await writeFile(destination, contents)
 }
 
-async function startServer() {
+async function startServer(baseURL = '/') {
   const socket = createServer()
   const port = await new Promise((resolve, reject) => {
     socket.once('error', reject)
@@ -47,7 +47,7 @@ async function startServer() {
   })
   const server = spawn(process.execPath, ['--import', './clock.mjs', '.output/server/index.mjs'], {
     cwd: fixture,
-    env: { ...env, NITRO_HOST: '127.0.0.1', NITRO_PORT: String(port) },
+    env: { ...env, NITRO_HOST: '127.0.0.1', NITRO_PORT: String(port), NUXT_APP_BASE_URL: baseURL },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   try {
@@ -371,10 +371,37 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
     console.error(failure.reason)
   assert.equal(failures.length, 0, 'Packed consumer route checks failed')
 
-  // Rebuild the same app, swapping only the two opt-ins. Keep the Content cache.
   const stopped = once(server, 'exit')
   server.kill()
   await stopped
+
+  // Serve the same build under an app prefix, independently of section paths.
+  const mounted = await startServer('/preview/')
+  server = mounted.server
+  const readMounted = async (path) => {
+    const response = await fetch(`${mounted.url}/preview${path}`, { signal: AbortSignal.timeout(15_000) })
+    assert.equal(response.status, 200, path)
+    return response.text()
+  }
+  const rss = await readMounted('/blog/rss.xml')
+  const atom = await readMounted('/blog/atom.xml')
+  const index = await readMounted('/blog')
+  const permalink = `${mounted.url}/preview/blog/first`
+  assert(rss.includes(`<guid isPermaLink="true">${permalink}</guid>`))
+  assert(atom.includes(`<id>${permalink}</id>`))
+  for (const format of ['rss', 'atom']) {
+    const href = `href="/preview/blog/${format}.xml"`
+    assert(index.includes(href), href)
+  }
+  assert.match(await readMounted('/blog/first'), /First packed blog article/)
+  const journal = await readMounted('/journal/rss.xml')
+  assert(journal.includes('<guid isPermaLink="true">https://example.org/journal/article/first</guid>'))
+  console.log('PASS mounted feed discovery, fallback permalinks and explicit canonical site URL')
+  const unmounted = once(server, 'exit')
+  server.kill()
+  await unmounted
+
+  // Rebuild the same app, swapping only the two opt-ins. Keep the Content cache.
   await configure(true)
   run('pnpm', ['exec', 'nuxt', 'build'], fixture)
   const warm = await startServer()

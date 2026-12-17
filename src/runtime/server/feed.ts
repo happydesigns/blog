@@ -33,14 +33,14 @@ function publicationDate(post: FeedPost): Date {
   return new Date(0)
 }
 
-function findSection(event: H3Event, path: string): { section: NormalizedBlogSection, format: 'rss' | 'atom' } {
-  const config = useRuntimeConfig(event).public.happydesignsBlog as unknown as NormalizedBlogConfig
+function findSection(config: NormalizedBlogConfig, baseURL: string, path: string): { section: NormalizedBlogSection, format: 'rss' | 'atom' } {
   for (const section of Object.values(config.sections)) {
-    if (!section.features.syndication)
+    const feed = section.features.syndication
+    if (!feed)
       continue
-    if (section.features.syndication.rss === path)
+    if (feed.rss && joinBlogUrl(baseURL, feed.rss) === path)
       return { section, format: 'rss' }
-    if (section.features.syndication.atom === path)
+    if (feed.atom && joinBlogUrl(baseURL, feed.atom) === path)
       return { section, format: 'atom' }
   }
   throw createError({ statusCode: 404, statusMessage: 'Feed not found' })
@@ -109,10 +109,12 @@ function renderAtom(section: NormalizedBlogSection, posts: FeedPost[], siteUrl: 
 
 export default defineEventHandler(async (event) => {
   const requestUrl = getRequestURL(event)
-  const { section, format } = findSection(event, requestUrl.pathname)
+  const runtime = useRuntimeConfig(event)
+  const config = runtime.public.happydesignsBlog as unknown as NormalizedBlogConfig
+  const { section, format } = findSection(config, runtime.app.baseURL, requestUrl.pathname)
   const siteUrl = section.features.syndication && section.features.syndication.siteUrl
     ? section.features.syndication.siteUrl
-    : requestUrl.origin
+    : joinBlogUrl(requestUrl.origin, runtime.app.baseURL)
   const query = (queryCollection as QueryCollectionWithEvent)(event, section.collection as keyof Collections) as unknown as CollectionQueryBuilder<FeedPost>
   const posts = await readPublicBlogPosts(query, section)
 

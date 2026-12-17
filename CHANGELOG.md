@@ -3,6 +3,8 @@
 ## 0.1.0 (unreleased)
 
 - Provide configurable Nuxt Content sections with optional pages, RSS and Atom.
+- Respect the Nuxt app mount path in feed routing, discovery and fallback
+  article URLs. Keep explicit canonical bases and their feed IDs unchanged.
 - Apply one publication policy to lists, adjacent posts, direct links and feeds.
   Preserve release times and sort equal dates by ascending path.
 - Keep omitted flags public in the standard schema. Explicit null and stored
