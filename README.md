@@ -29,7 +29,9 @@ excluded. Set `show-surround="false"` on `HBlogPostPage` or replace the
 
 Start with a Nuxt 4 app. The package is a Nuxt module with a collection helper.
 The application owns the content files. For review, use a local tarball of a
-pinned checkout. The first `0.1.0` release is pending.
+pinned checkout. The examples target exactly `0.1.0`. Once that version is
+published, substitute `@happydesigns/blog@0.1.0` for the tarball in the
+installation command.
 
 In the Blog repository, use Node 24.19.0 and pnpm 11.20.0 as in CI.
 

@@ -15,5 +15,7 @@
   invalid dates, time values without a zone and sub-millisecond precision.
   Optional `publishedAt` ordering compares instants across UTC offsets.
 - Prepare Nuxt types on a clean build and refuse to pack missing, empty or
-  development-only module files.
+  development-only module files or mismatched package metadata.
+- Stage the tarball and changelogen notes at the selected manifest version.
+  `pnpm release` now prepares local files only.
 - Test the packaged module and both public subpaths in a separate Nuxt app.

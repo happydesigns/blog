@@ -20,4 +20,9 @@ for (const file of files) {
   })
   if (!contents.trim() || /\b(?:createJiti|jiti\.import)\b/.test(contents))
     throw new Error(`Cannot pack missing, empty or stubbed output "${file}". Run pnpm build first.`)
+  if (file === 'dist/module.json') {
+    const metadata = JSON.parse(contents)
+    if (metadata.name !== manifest.name || metadata.version !== manifest.version)
+      throw new Error(`Cannot pack stale module metadata. Rebuild ${manifest.name}@${manifest.version} first.`)
+  }
 }
