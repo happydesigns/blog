@@ -4,7 +4,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { BlogPostDocument } from './useBlogPosts'
 import { computed, toValue } from 'vue'
 import { queryCollection, useAsyncData, useRoute } from '#imports'
-import { readPublicBlogPosts } from '../../utils/publication'
+import { publicationFields, readPublicBlogPosts } from '../../utils/publication'
 import { useBlogSection } from './useBlogSection'
 
 export interface UseBlogSurroundOptions {
@@ -33,7 +33,7 @@ export function useBlogSurround(options: UseBlogSurroundOptions = {}) {
     const currentSection = section.value
     const query = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
 
-    const index = query.select('path', 'title', 'description', 'published', 'status', 'publishedAt')
+    const index = query.select('path', 'title', 'description', ...publicationFields(currentSection))
     const visiblePosts = await readPublicBlogPosts(index, currentSection)
     const currentIndex = visiblePosts.findIndex(post => post.path === path.value)
 

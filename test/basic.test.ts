@@ -50,6 +50,37 @@ describe('Nuxt module runtime', async () => {
       await expect($fetch('/news/null-flag')).rejects.toMatchObject({ statusCode: 404 })
   })
 
+  it('reports the latest public revision even when the edited entry is not first', async () => {
+    const url = 'https://example.org/news/a-tie'
+    const updated = '<updated>2026-08-16T12:30:45.123Z</updated>'
+    const atom = await $fetch<string>('/news/atom.xml', { responseType: 'text' })
+    const [feed, first, edited, original] = atom.split('<entry>')
+    expect(feed).toContain(updated)
+    expect(first).toContain('<updated>2024-02-29T01:00:00.000Z</updated>')
+    expect(edited).toContain(`<id>${url}</id>`)
+    expect(edited).toContain(updated)
+    expect(original).toContain('<updated>2024-02-29T00:00:00.000Z</updated>')
+    const rss = await $fetch<string>('/news/rss.xml', { responseType: 'text' })
+    const item = rss.split('<item>').find(value => value.includes(`<link>${url}</link>`))
+    expect(item).toContain(`<guid isPermaLink="true">${url}</guid>`)
+    expect(item).toContain('<pubDate>Thu, 29 Feb 2024 00:00:00 GMT</pubDate>')
+  })
+
+  it('shares canonical URLs and exact edit times with article metadata', async () => {
+    const article = await $fetch<string>('/news/a-tie')
+    expect(article).toContain('rel="canonical" href="https://example.org/news/a-tie"')
+    expect(article).toContain('property="og:url" content="https://example.org/news/a-tie"')
+    expect(article).toContain('property="og:image" content="https://example.org/fixture-preview.svg"')
+    expect(article).toContain('property="article:published_time" content="2024-02-29T00:00:00.000Z"')
+    expect(article).toContain('property="article:modified_time" content="2026-08-16T12:30:45.123Z"')
+    const original = await $fetch<string>('/news/b-tie')
+    expect(original).not.toContain('property="article:modified_time"')
+    expect(original).toContain('property="og:image" content="https://static.example.org/chart.png"')
+    const local = await $fetch<string>('/blog/hello')
+    expect(local).not.toContain('property="og:url"')
+    expect(local).toContain('property="og:image" content="/fixture-preview.svg"')
+  })
+
   it('renders requested pages and clamps pages beyond the result set', async () => {
     const firstPage = await $fetch<string>('/blog')
     expect(firstPage).toContain('href="/blog?page=2"')

@@ -19,13 +19,15 @@ export interface DefineBlogCollectionOptions {
   indexes?: CollectionIndex[]
 }
 
+// A bare z.date() becomes a SQL DATE in Nuxt Content and loses the time.
+const publicationTimestamp = z.union([z.date(), z.string()])
+  .refine(value => typeof parseBlogReleaseTime(value) === 'number', 'Expected a valid date or zoned timestamp with millisecond precision.')
+  .optional()
+
 export const blogPublicationSchema = z.object({
   date: z.date().optional(),
-  // A bare z.date() becomes a SQL DATE in Nuxt Content and loses the release time.
-  publishedAt: z.union([z.date(), z.string()])
-    .refine(value => typeof parseBlogReleaseTime(value) === 'number', 'Expected a valid release date or zoned timestamp with millisecond precision.')
-    .optional(),
-  updatedAt: z.date().optional(),
+  publishedAt: publicationTimestamp,
+  updatedAt: publicationTimestamp,
   published: z.boolean().nullable().prefault(true),
   status: z.enum(['draft', 'scheduled', 'published']).optional(),
   categories: z.array(z.string()).optional(),

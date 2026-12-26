@@ -21,6 +21,7 @@ describe('publication contract', () => {
     expect(isBlogPostVisible({ published: true, publishedAt }, now)).toBe(false)
     expect(isBlogPostVisible({ published: null, status: 'scheduled', publishedAt }, now, { includeNullPublished: true })).toBe(false)
     expect(blogPostSchema.safeParse({ publishedAt }).success).toBe(false)
+    expect(blogPostSchema.safeParse({ updatedAt: publishedAt }).success).toBe(false)
   })
 
   it('distinguishes absent and invalid releases from the Unix epoch', () => {
@@ -35,6 +36,7 @@ describe('publication contract', () => {
     const midnight = new Date('2024-02-29T00:00:00Z')
     for (const publishedAt of ['2024-02-29', '2024-02-29T00:00Z', '2024-02-28T16:00:00-08:00', '2024-02-29T01:00:00.000+01:00', midnight]) {
       expect(blogPostSchema.parse({ publishedAt }).publishedAt).toEqual(publishedAt)
+      expect(blogPostSchema.parse({ updatedAt: publishedAt }).updatedAt).toEqual(publishedAt)
       expect(isBlogPostVisible({ status: 'scheduled', publishedAt }, new Date(+midnight - 1))).toBe(false)
       expect(isBlogPostVisible({ status: 'scheduled', publishedAt }, midnight)).toBe(true)
     }

@@ -2,7 +2,7 @@ import type { CollectionQueryBuilder, Collections } from '@nuxt/content'
 import type { RuntimeConfig } from '@nuxt/schema'
 import type { BlogPublication, NormalizedBlogConfig, NormalizedBlogSection } from '../../core'
 import { queryCollection } from '@nuxt/content/server'
-import { atomAuthors, hasAtomFeed, readPublicBlogPosts } from '../utils/publication'
+import { atomAuthors, hasAtomFeed, readPublicBlogPosts, revisionDate } from '../utils/publication'
 import { getBlogPostCategories, joinBlogUrl } from '../../core'
 
 interface FeedPost extends BlogPublication {
@@ -99,17 +99,22 @@ async function renderAtom(event: Parameters<typeof queryCollection>[0], section:
   }
   const feedUrl = joinBlogUrl(siteUrl, feed.atom || section.basePath)
   const feedTitle = feed.title || section.title
-  const updated = posts[0] ? publicationDate(posts[0]).toISOString() : new Date().toISOString()
-  const entries = posts.map((post, index) => `
+  let latest: Date | undefined
+  const entries = posts.map((post, index) => {
+    const updated = revisionDate(post) ?? publicationDate(post)
+    if (!latest || updated > latest)
+      latest = updated
+    return `
   <entry>
     <title>${escapeXml(post.title)}</title>
     <id>${escapeXml(joinBlogUrl(siteUrl, post.path))}</id>
     <link href="${escapeXml(joinBlogUrl(siteUrl, post.path))}" />
-    <updated>${publicationDate(post).toISOString()}</updated>
+    <updated>${updated.toISOString()}</updated>
     ${bylines[index]?.map(username => authorXml(names.get(username) || username)).join('')}
     ${post.description ? `<summary>${escapeXml(post.description)}</summary>` : ''}
     ${getBlogPostCategories(post).map(category => `<category term="${escapeXml(category)}" />`).join('')}
-  </entry>`).join('')
+  </entry>`
+  }).join('')
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
@@ -117,7 +122,7 @@ async function renderAtom(event: Parameters<typeof queryCollection>[0], section:
   <id>${escapeXml(joinBlogUrl(siteUrl, section.basePath))}</id>
   <link href="${escapeXml(feedUrl)}" rel="self" />
   <link href="${escapeXml(joinBlogUrl(siteUrl, section.basePath))}" />
-  <updated>${updated}</updated>
+  <updated>${(latest ?? new Date()).toISOString()}</updated>
   ${feed.author ? authorXml(feed.author) : ''}
   ${entries}
 </feed>`

@@ -2,6 +2,20 @@ import type { CollectionQueryBuilder } from '@nuxt/content'
 import type { BlogPublication, NormalizedBlogSection } from '../../core'
 import { isBlogPostVisible, parseBlogReleaseTime } from '../../core'
 
+export function publicationFields(section: NormalizedBlogSection) {
+  const fields = ['published', 'status', 'publishedAt'] as const
+  return section.sort.field === 'updatedAt' ? [...fields, 'updatedAt'] as const : fields
+}
+
+export function revisionDate(post: BlogPublication): Date | undefined {
+  const revision = parseBlogReleaseTime(post.updatedAt)
+  if (typeof revision !== 'number')
+    return
+  const published = parseBlogReleaseTime(post.publishedAt ?? post.date)
+  if (typeof published !== 'number' || revision >= published)
+    return new Date(revision)
+}
+
 export function atomAuthors(post: BlogPublication): string[] {
   if (!Array.isArray(post.authors))
     return []
@@ -37,9 +51,10 @@ export async function readPublicBlogPost<T extends BlogPublication>(query: Colle
 export async function readPublicBlogPosts<T extends BlogPublication>(query: CollectionQueryBuilder<T>, section: NormalizedBlogSection, now = new Date()) {
   const { field, direction } = section.sort
   const result = candidates(query, section)
-  // Content stores release strings with their original offsets. Order those
+  // Content stores timestamps with their original offsets. Order those
   // instants below, preserving SQL path order for ties and missing values.
-  if (field !== 'publishedAt')
+  const timestamp = field === 'publishedAt' || field === 'updatedAt'
+  if (!timestamp)
     result.order(field, direction)
   if (field !== 'path')
     result.order('path', 'ASC')
@@ -48,11 +63,11 @@ export async function readPublicBlogPosts<T extends BlogPublication>(query: Coll
     .map(row => visiblePost(row, section, now))
     .filter((post): post is T => post !== null)
 
-  if (field !== 'publishedAt')
+  if (!timestamp)
     return posts
 
   return posts.map((post) => {
-    const time = parseBlogReleaseTime(post.publishedAt)
+    const time = parseBlogReleaseTime(post[field])
     return { post, time: typeof time === 'number' ? time : Number.NEGATIVE_INFINITY }
   }).sort((a, b) => {
     if (a.time === b.time)

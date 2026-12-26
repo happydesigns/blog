@@ -2,6 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+- Preserve zoned `updatedAt` values in Content, article metadata and Atom.
+  The feed uses the latest visible entry time. Rebuild Content from source
+  when upgrading from date-only storage. Existing URLs, RSS publication
+  dates and feed IDs remain stable.
+- Use the configured article canonical for Open Graph URLs and image resolution.
 - Localize section labels for German locales and preserve explicit overrides.
 - Credit Atom entries from post authors or `features.syndication.author`.
   With no feed author, empty or partly uncredited archives omit Atom discovery

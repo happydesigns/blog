@@ -3,6 +3,7 @@ import type { ContentSurroundLink } from '@nuxt/ui'
 import { computed } from 'vue'
 import { createError, useHead, useSeoMeta } from '#imports'
 import { joinBlogUrl } from '../../../core'
+import { revisionDate } from '../../utils/publication'
 import { useBlogPost } from '../composables/useBlogPost'
 import { useBlogSection } from '../composables/useBlogSection'
 import { useBlogSurround } from '../composables/useBlogSurround'
@@ -50,11 +51,17 @@ useSeoMeta({
   ogTitle: () => post.value?.title,
   ogDescription: () => post.value?.description,
   ogType: 'article',
-  ogImage: () => post.value?.image?.src,
+  ogUrl: () => canonical.value,
+  ogImage: () => {
+    const src = post.value?.image?.src
+    return src && canonical.value && URL.canParse(src, canonical.value)
+      ? new URL(src, canonical.value).href
+      : src
+  },
   articlePublishedTime: () => post.value?.publishedAt
     ? new Date(post.value.publishedAt).toISOString()
     : post.value?.date ? new Date(post.value.date).toISOString() : undefined,
-  articleModifiedTime: () => post.value?.updatedAt ? new Date(post.value.updatedAt).toISOString() : undefined,
+  articleModifiedTime: () => post.value ? revisionDate(post.value)?.toISOString() : undefined,
 })
 useHead({
   link: () => canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],

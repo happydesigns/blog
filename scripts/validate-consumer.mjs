@@ -114,6 +114,7 @@ export default defineBlogConfig({
       includeNullPublished: true,
       title: 'Packed Updates',
       itemsPerPage: 1,
+      sort: { field: 'updatedAt' },
       routes: { index: false },
       features: {
         list: { previewImages: false },
@@ -145,6 +146,10 @@ async function checkSection(read, section, articles) {
       assert.deepEqual(ids, paths.map(path => `https://example.org${path}`))
       assert.match(output, /<pubDate>Sat, 15 Aug 2026 12:00:00 GMT<\/pubDate>/)
     }
+    if (suffix === '/atom.xml' && section === 'notes') {
+      const entry = output.split('<entry>').find(value => value.includes('<id>https://example.org/notes/omitted</id>'))
+      assert(entry?.includes('<updated>2026-06-15T12:30:45.123Z</updated>'))
+    }
   }
   for (const [slug, , status] of articles) {
     const route = `/${section}/${slug}`
@@ -152,6 +157,11 @@ async function checkSection(read, section, articles) {
     assert.equal(response.status, status, route)
     if (status === 404)
       assert(!(await response.text()).includes(`Body for ${slug}.`), route)
+    if (route === '/notes/omitted') {
+      const html = await response.text()
+      assert(html.includes('property="og:url" content="https://example.org/notes/omitted"'))
+      assert(html.includes('property="article:modified_time" content="2026-06-15T12:30:45.123Z"'))
+    }
   }
   console.log(`PASS ${section} list, RSS, Atom and direct URLs: ${paths.join(', ')}`)
 }
@@ -275,7 +285,7 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
     ['no-zone', ['published: true', 'publishedAt: "2025-01-01T09:00:00"'], 404],
     ['too-precise', ['published: true', 'publishedAt: "2026-08-15T12:00:00.0001Z"'], 404],
     ['flag-text', ['published: "false"'], 404],
-    ['omitted', [], 200],
+    ['omitted', ['updatedAt: "2026-06-15T14:30:45.123+02:00"'], 200],
     ['released', ['published: true', 'status: scheduled', 'publishedAt: "2026-08-15T14:00:00+02:00"'], 200],
     ['hidden', ['published: false', 'status: published'], 404],
     ['draft', ['published: true', 'status: draft'], 404],
@@ -302,8 +312,8 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
   await article('blog/disabled', 'Disabled flag', '2026-03-01', 'Disabled body.', ['published: false'])
   await article('blog/future', 'Future publication', '2026-03-01', 'Future body.', ['status: published', 'publishedAt: 2099-01-01'])
   await article('blog/undated-schedule', 'Undated schedule', '2026-03-01', 'Undated body.', ['status: scheduled'])
-  await article('updates/older', 'Older update fixture', '2026-01-01', 'Older update body marker.', [])
-  await article('updates/recent', 'Recent update fixture', '2026-02-01', 'Recent update body marker.')
+  await article('updates/older', 'Older update fixture', '2026-01-01', 'Older update body marker.', ['updatedAt: "2026-04-03T09:00:00+02:00"'])
+  await article('updates/recent', 'Recent update fixture', '2026-02-01', 'Recent update body marker.', ['published: true', 'updatedAt: "2026-04-03T08:00:00Z"'])
   await article('updates/private-draft', 'Unpublished draft marker', '2026-03-01', 'Draft body marker.', ['published: true', 'status: draft'])
 
   run('pnpm', ['install', '--no-frozen-lockfile', '--prefer-offline'], fixture)
@@ -406,6 +416,7 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
       assert.match(xml, /<title>Packed Updates<\/title>/)
       assert.match(xml, /<title>Recent update fixture<\/title>/)
       assert.match(xml, /<title>Older update fixture<\/title>/)
+      assert(xml.indexOf('<title>Recent update fixture</title>') < xml.indexOf('<title>Older update fixture</title>'))
       assert.doesNotMatch(xml, /Unpublished draft marker|private-draft/)
       console.log('PASS Updates RSS and draft exclusion')
     })(),

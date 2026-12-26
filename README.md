@@ -365,6 +365,31 @@ to keep that URL available through empty or partially credited archives, or
 set `atom: false` for RSS only. Existing Atom IDs, RSS GUIDs and URLs are
 unchanged. Rebuild prerendered feeds and index pages after changing credits.
 
+### Correct or withdraw an article
+
+Keep the Markdown path, `publishedAt` and `date` stable for a correction.
+Edit the title, description and body in place. Update `category`, `tags`,
+`authors` and `image` as needed. Use a public author collection for named
+bylines on the page. Set `updatedAt` to the time of a significant edit,
+for example `"2026-08-12T14:30:45.123+02:00"`. It accepts the same dates
+and zoned timestamps as `publishedAt`. It never schedules publication.
+
+The default page reports that time as `article:modified_time`. The Atom
+entry uses it for [`updated`](https://www.rfc-editor.org/rfc/rfc4287#section-4.2.15).
+An absent, invalid or pre-publication revision has no modified tag and
+the entry keeps its publication time. A nonempty feed reports the latest
+entry time across public posts, regardless of display order. RSS `pubDate`
+stays at publication. With an explicit `features.syndication.siteUrl`,
+the article canonical, `og:url`, permalink GUID and Atom ID agree. Relative
+image references resolve against the canonical article URL for `og:image`.
+
+Set `status: draft` to withdraw the article from Blog or remove its file
+from the published source. Rebuild and refresh any caches and external
+search indexes. Restore the reviewed file at its original path to undo the
+change. Blog does not send deletion notices or recall syndicated copies.
+The feed time can move back when the most recently edited post leaves
+the feed. See the data boundaries below before including private drafts.
+
 ### List pagination
 
 Set `itemsPerPage` on a section to define its default page size. `HBlogList`
@@ -415,17 +440,20 @@ inferred from a query parameter.
   malformed input. The epoch itself is a valid release.
 - The default sort remains `date` descending. This display field never schedules
   a release. Set `sort: { field: 'publishedAt', direction: 'DESC' }` for
-  chronological release order across offsets. Missing releases sort last in
-  descending order and first in ascending order. Equal instants use ascending
-  document paths, as do equal display dates.
+  chronological release order across offsets. Use `field: 'updatedAt'`
+  for revision order. Missing timestamps sort last in descending order
+  and first in ascending order. Equal instants use ascending document paths,
+  as do equal display dates.
 
 ### Upgrade and data boundaries
 
 When moving from an earlier Git checkout, check documents with missing or null
 flags and audit each section's opt-in. Rebuild Content once from source to
-replace rows with old Boolean defaults or truncated dates. Compare item links,
-GUIDs and Atom IDs against the previous feeds. Rebuild static pages and
-prerendered feeds when changing policy or reaching a release time.
+replace rows with old Boolean defaults or truncated dates. The collection
+now preserves the time in `updatedAt` too. Custom code reading that field
+must support a string or a `Date`. Timed edits require a zone. Compare
+item links, GUIDs and Atom IDs against the previous feeds. Rebuild static
+pages and prerendered feeds when changing policy or reaching a release time.
 
 The module controls its pages, queries and feeds. Nuxt Content can also ship
 a client database containing source documents. Exclude private material at
