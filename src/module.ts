@@ -7,6 +7,7 @@ import {
   defineNuxtModule,
   extendPages,
   hasNuxtCompatibility,
+  useLogger,
 } from '@nuxt/kit'
 import { normalizeBlogConfig } from './core'
 
@@ -113,6 +114,11 @@ export default defineNuxtModule<BlogModuleOptions>({
     for (const section of Object.values(config.sections)) {
       if (!section.features.syndication)
         continue
+      if (section.features.syndication.atom && !section.features.syndication.author) {
+        useLogger('happydesigns/blog').warn(
+          `Section "${section.key}" can serve Atom only when every public post has authors. Set features.syndication.author to a real name or features.syndication.atom to false.`,
+        )
+      }
       for (const route of [section.features.syndication.rss, section.features.syndication.atom]) {
         if (route) {
           addServerHandler({

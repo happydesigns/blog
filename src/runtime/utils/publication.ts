@@ -2,6 +2,17 @@ import type { CollectionQueryBuilder } from '@nuxt/content'
 import type { BlogPublication, NormalizedBlogSection } from '../../core'
 import { isBlogPostVisible, parseBlogReleaseTime } from '../../core'
 
+export function atomAuthors(post: BlogPublication): string[] {
+  if (!Array.isArray(post.authors))
+    return []
+  return [...new Set(post.authors.flatMap(value => typeof value === 'string' && value.trim() ? [value.trim()] : []))]
+}
+
+export function hasAtomFeed(section: NormalizedBlogSection, posts: BlogPublication[]): boolean {
+  const feed = section.features.syndication
+  return Boolean(feed && feed.atom && (feed.author || (posts.length && posts.every(post => atomAuthors(post).length))))
+}
+
 function candidates<T extends BlogPublication>(query: CollectionQueryBuilder<T>, section: NormalizedBlogSection) {
   // Content hydrates a SQL NULL Boolean as false. Exclude actual false values
   // before hydration, including JSON booleans used by nullable schemas.

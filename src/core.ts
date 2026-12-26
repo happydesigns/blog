@@ -25,6 +25,8 @@ export interface BlogSectionRoutes {
 export interface BlogFeedOptions {
   rss?: string | false
   atom?: string | false
+  /** Public person or organization credited by Atom for entries without their own authors. */
+  author?: string
   title?: string
   description?: string
   siteUrl?: string
@@ -146,6 +148,13 @@ const defaultLabels: BlogLabels = {
   next: 'Next',
 }
 
+const germanLabels: BlogLabels = {
+  all: 'Alle',
+  empty: 'Keine Beiträge gefunden.',
+  previous: 'Zurück',
+  next: 'Weiter',
+}
+
 export function defineBlogConfig<const T extends BlogModuleOptions>(config: T): T {
   return config
 }
@@ -180,6 +189,7 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
     if (!input.collection?.trim())
       throw new Error(`[happydesigns/blog] Section "${key}" needs a collection.`)
 
+    const locale = input.locale ?? 'en'
     const basePath = normalizeBasePath(input.basePath ?? `/${key}`)
     const routesDisabled = input.routes === false
     let routeInput: Partial<BlogSectionRoutes> = {}
@@ -200,6 +210,7 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
       ? false
       : {
           ...syndicationInput,
+          author: syndicationInput?.author?.trim() || undefined,
           rss: normalizeRoute(syndicationInput?.rss, `${basePath}/rss.xml`),
           atom: normalizeRoute(syndicationInput?.atom, `${basePath}/atom.xml`),
         }
@@ -232,14 +243,14 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
       basePath,
       title: input.title ?? key.charAt(0).toUpperCase() + key.slice(1),
       description: input.description,
-      locale: input.locale ?? 'en',
+      locale,
       itemsPerPage: input.itemsPerPage ?? 12,
       includeNullPublished: input.includeNullPublished === true,
       sort: {
         field: input.sort?.field ?? 'date',
         direction: input.sort?.direction ?? 'DESC',
       },
-      labels: { ...defaultLabels, ...input.labels },
+      labels: { ...(/^de(?:-|$)/i.test(locale) ? germanLabels : defaultLabels), ...input.labels },
       features: {
         list: { previewImages },
         authors,

@@ -59,6 +59,21 @@ describe('pagination', () => {
 })
 
 describe('section configuration', () => {
+  it('uses per-section locale defaults without overwriting explicit labels', () => {
+    const { sections } = normalizeBlogConfig({
+      sections: {
+        de: { collection: 'de', locale: 'de' },
+        regional: { collection: 'regional', locale: 'DE-CH', labels: { all: 'Alle Themen', next: 'Mehr' } },
+        en: { collection: 'en', locale: 'en-GB', labels: { empty: 'Nothing here' } },
+        other: { collection: 'other', locale: 'fr' },
+      },
+    })
+    expect(sections.de?.labels).toEqual({ all: 'Alle', empty: 'Keine Beiträge gefunden.', previous: 'Zurück', next: 'Weiter' })
+    expect(sections.regional?.labels).toEqual({ all: 'Alle Themen', empty: 'Keine Beiträge gefunden.', previous: 'Zurück', next: 'Mehr' })
+    expect(sections.en?.labels).toMatchObject({ all: 'All', empty: 'Nothing here' })
+    expect(sections.other?.labels).toEqual(normalizeBlogConfig().sections.blog?.labels)
+  })
+
   it('normalizes independent routes for several sections', () => {
     const config = normalizeBlogConfig(defineBlogConfig({
       sections: {

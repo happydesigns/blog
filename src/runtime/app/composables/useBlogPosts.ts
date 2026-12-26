@@ -4,7 +4,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { BlogPublication } from '../../../core'
 import { computed, toValue } from 'vue'
 import { queryCollection, useAsyncData } from '#imports'
-import { readPublicBlogPosts } from '../../utils/publication'
+import { hasAtomFeed, readPublicBlogPosts } from '../../utils/publication'
 import { getBlogPostCategories, paginateBlogItems } from '../../../core'
 import { useBlogSection } from './useBlogSection'
 
@@ -76,7 +76,8 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
     const indexQuery = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
 
     const index = indexQuery.select('path', 'published', 'status', 'publishedAt', 'category', 'categories', 'tags', 'authors')
-    const visiblePosts = (await readPublicBlogPosts(index, currentSection, now))
+    const publicPosts = await readPublicBlogPosts(index, currentSection, now)
+    const visiblePosts = publicPosts
       .filter(post => !category.value || getBlogPostCategories(post).includes(category.value))
       .filter(post => !tag.value || post.tags?.includes(tag.value))
       .filter(post => !author.value || post.authors?.includes(author.value))
@@ -123,12 +124,13 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
 
     return {
       posts,
+      hasAtomFeed: hasAtomFeed(currentSection, publicPosts),
       page: pagination.page,
       pageCount: pagination.pageCount,
       total: pagination.total,
     }
   }, {
     lazy: toValue(options.lazy) ?? false,
-    default: () => ({ posts: [] as ResolvedBlogPost[], page: 1, pageCount: 0, total: 0 }),
+    default: () => ({ posts: [] as ResolvedBlogPost[], hasAtomFeed: false, page: 1, pageCount: 0, total: 0 }),
   })
 }

@@ -96,10 +96,13 @@ import { defineBlogConfig } from '@happydesigns/blog/core'
 
 export default defineBlogConfig({
   sections: {
-    blog: { collection: 'article', title: 'Packed Blog', includeNullPublished: true },
-    history: { collection: 'history', includeNullPublished: ${!allowNotes} },
-    notes: { collection: 'note', includeNullPublished: ${allowNotes}, features: { syndication: { siteUrl: 'https://example.org' } } },
-    strict: { collection: 'strict' },
+    blog: {
+      collection: 'article', title: 'Packed Blog', includeNullPublished: true, locale: 'de',
+      features: { taxonomy: { categories: { Paper: {} } }, syndication: { author: 'Paper & Ink' } },
+    },
+    history: { collection: 'history', includeNullPublished: ${!allowNotes}, features: { syndication: { author: 'Archive' } } },
+    notes: { collection: 'note', includeNullPublished: ${allowNotes}, features: { syndication: { siteUrl: 'https://example.org', author: 'Notes' } } },
+    strict: { collection: 'strict', features: { authors: { collection: 'person' } } },
     journal: {
       collection: 'report',
       routes: false,
@@ -131,6 +134,12 @@ async function checkSection(read, section, articles) {
     const output = await response.text()
     for (const [slug, , status] of articles)
       assert.equal(output.includes(`/${section}/${slug}`), status === 200, `${route} visibility for ${slug}`)
+    if (section === 'strict' && suffix === '')
+      assert(output.includes('href="/strict/atom.xml"'))
+    if (section === 'strict' && suffix === '/atom.xml') {
+      assert(!output.split('<entry>')[0].includes('<author>'))
+      assert(output.split('<entry>')[1].includes('<author><name>Lee &amp; Co</name></author>'))
+    }
     if (suffix === '/rss.xml' && section === 'notes') {
       const ids = Array.from(output.matchAll(/<guid isPermaLink="true">([^<]+)<\/guid>/g), match => match[1])
       assert.deepEqual(ids, paths.map(path => `https://example.org${path}`))
@@ -202,21 +211,31 @@ export default defineNuxtConfig({
 })
 `)
   await write('content.config.ts', `import { defineBlogCollections } from '@happydesigns/blog/content'
-import { defineContentConfig } from '@nuxt/content'
+import { defineCollection, defineContentConfig } from '@nuxt/content'
 import { z } from 'zod'
 import blog from './blog.config'
 
 export default defineContentConfig({
-  collections: defineBlogCollections(blog, {
-    blog: { source: 'blog/**/*.md', schema: { published: z.boolean().nullish() } },
-    notes: { source: 'notes/**/*.md' },
-    history: { source: 'history/**/*.md', schema: { published: z.boolean().default(true) } },
-    strict: { source: 'strict/**/*.md', schema: { published: z.boolean().nullish() } },
-    journal: { source: 'journal/article/**/*.md' },
-    updates: { source: 'updates/**/*.md', schema: { published: z.boolean().optional() } },
-  }),
+  collections: {
+    ...defineBlogCollections(blog, {
+      blog: { source: 'blog/**/*.md', schema: { published: z.boolean().nullish() } },
+      notes: { source: 'notes/**/*.md' },
+      history: { source: 'history/**/*.md', schema: { published: z.boolean().default(true) } },
+      strict: { source: 'strict/**/*.md', schema: { published: z.boolean().nullish() } },
+      journal: { source: 'journal/article/**/*.md' },
+      updates: { source: 'updates/**/*.md', schema: { published: z.boolean().optional() } },
+    }),
+    person: defineCollection({
+      type: 'data', source: 'people/*.yaml',
+      schema: z.object({
+        username: z.string(), name: z.string(), description: z.string().optional(),
+        to: z.string().optional(), avatar: z.object({ src: z.string() }).optional(),
+      }),
+    }),
+  },
 })
 `)
+  await write('content/people/lee.yaml', 'username: lee\nname: "Lee & Co"\n')
   await write('app/assets/main.css', '@import "tailwindcss";\n@import "@nuxt/ui";\n')
   await write('app/pages/updates/index.vue', `<template>
   <main data-consumer-layout="compact">
@@ -265,7 +284,7 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
   ]
   const history = notes.map(([slug, flags, status]) => [slug, flags, slug === 'null-flag' ? 200 : status])
   const strict = [
-    ['explicit', ['published: true'], 200],
+    ['explicit', ['published: true', 'authors: [lee]'], 200],
     ['missing', [], 404],
     ['legacy-null', ['published: null'], 404],
     ['disabled', ['published: false'], 404],
@@ -330,12 +349,15 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
       assert.equal(response.status, 200)
       const html = await response.text()
       assert.match(html, /First packed blog article/)
+      assert(html.includes('>Alle<'))
       for (const format of ['html', 'rss', 'atom']) {
         const output = format === 'html' ? html : await (await read(`/blog/${format}.xml`)).text()
         if (format === 'rss')
           assert.match(output, /<pubDate>Sat, 01 Jan 2000 00:00:00 GMT<\/pubDate>/)
-        if (format === 'atom')
+        if (format === 'atom') {
           assert.match(output, /<updated>2000-01-01T00:00:00\.000Z<\/updated>/)
+          assert(output.split('<entry>')[0].includes('<author><name>Paper &amp; Ink</name></author>'))
+        }
         const links = publicPaths.map(path => output.indexOf(`/blog/${path}`))
         assert(links.every(index => index >= 0), `${format} missing a public post`)
         assert.deepEqual(links, links.toSorted((a, b) => a - b), format)

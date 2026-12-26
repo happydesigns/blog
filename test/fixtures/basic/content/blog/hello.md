@@ -4,6 +4,7 @@ description: Published fixture article.
 date: 2026-08-15
 published: true
 category: General
+authors: ['Lee & Co', 'Sam <Editor>']
 tags:
   - nuxt
   - capabilities

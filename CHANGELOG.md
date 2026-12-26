@@ -2,6 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+- Localize section labels for German locales and preserve explicit overrides.
+- Credit Atom entries from post authors or `features.syndication.author`.
+  With no feed author, empty or partly uncredited archives omit Atom discovery
+  and return 404 for Atom. Set an explicit public credit to keep the feed
+  available. RSS is unaffected.
 - Provide configurable Nuxt Content sections with optional pages, RSS and Atom.
 - Respect the Nuxt app mount path in feed routing, discovery and fallback
   article URLs. Keep explicit canonical bases and their feed IDs unchanged.

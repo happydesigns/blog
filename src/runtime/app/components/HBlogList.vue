@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useBlogListState } from '../composables/useBlogListState'
 import { useBlogPosts } from '../composables/useBlogPosts'
 import { useBlogSection } from '../composables/useBlogSection'
@@ -21,13 +21,14 @@ const props = withDefaults(defineProps<{
   showPreviewImages: undefined,
 })
 
+const emit = defineEmits<{ atomAvailable: [available: boolean] }>()
 const { section } = useBlogSection(() => props.section)
-const allLabel = computed(() => section.value.labels.all)
+// A category key can be identical to the translated reset label.
 const { page, selectedCategory, queryForPage, updateQuery } = useBlogListState({
-  allLabel,
+  allLabel: ref(''),
   fixedCategory: computed(() => props.category),
 })
-const effectiveCategory = computed(() => selectedCategory.value === allLabel.value ? undefined : selectedCategory.value)
+const effectiveCategory = computed(() => selectedCategory.value || undefined)
 const itemsPerPage = computed(() => props.itemsPerPage ?? section.value.itemsPerPage)
 const showPreviewImages = computed(() => props.showPreviewImages ?? section.value.features.list.previewImages)
 const taxonomyCategories = computed(() => section.value.features.taxonomy
@@ -42,6 +43,8 @@ const { data, status } = await useBlogPosts({
   tag: () => props.tag,
   author: () => props.author,
 })
+
+watch(() => data.value.hasAtomFeed, available => emit('atomAvailable', available), { immediate: true })
 
 let correctingPage = false
 
@@ -60,7 +63,7 @@ watch(() => data.value.page, async (validPage) => {
 }, { immediate: true })
 
 const categories = computed(() => [
-  { label: allLabel.value, value: allLabel.value },
+  { label: section.value.labels.all, value: '' },
   ...Object.entries(taxonomyCategories.value).map(([value, options]) => ({
     label: options.label ?? value,
     value,

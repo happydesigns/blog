@@ -6,9 +6,11 @@ export default defineBlogConfig({
       collection: 'article',
       basePath: '/blog',
       title: 'Blog',
+      locale: 'de-DE',
       itemsPerPage: 1,
       features: {
-        taxonomy: { categories: { General: { color: 'primary' } } },
+        taxonomy: { categories: { General: { color: 'primary' }, Alle: { label: 'Sammlung' } } },
+        syndication: { author: '  Redaktion & Team  ' },
       },
     },
     news: {
@@ -16,14 +18,21 @@ export default defineBlogConfig({
       basePath: '/news',
       title: 'News',
       sort: { field: 'publishedAt' },
-      features: { syndication: { siteUrl: 'https://example.org' } },
+      features: { syndication: { siteUrl: 'https://example.org', author: 'News desk' } },
     },
     legacy: {
       collection: 'news',
       includeNullPublished: true,
       sort: { field: 'publishedAt', direction: 'ASC' },
       routes: { post: false },
-      features: { syndication: { siteUrl: 'https://example.org' } },
+      features: { syndication: { siteUrl: 'https://example.org', author: 'News desk' } },
+    },
+    partial: {
+      collection: 'article',
+      locale: 'de',
+      itemsPerPage: 1,
+      labels: { all: 'Gesamt' },
+      features: { taxonomy: { categories: { General: {} } } },
     },
   },
 })

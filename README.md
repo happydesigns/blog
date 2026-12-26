@@ -103,6 +103,7 @@ export default defineContentConfig({
 title: First post
 date: 2026-01-01
 published: true
+authors: ["Your public name"]
 ---
 
 ## Welcome
@@ -110,7 +111,8 @@ published: true
 This is my first post.
 ```
 
-Save that document as `content/blog/first.md`. Run `pnpm dev` and open
+Replace the example byline with the actual public credit. Save the document
+as `content/blog/first.md`. Run `pnpm dev` and open
 `/blog`, `/blog/first`, `/blog/rss.xml` and `/blog/atom.xml`.
 The [Nuxt UI installation guide](https://ui.nuxt.com/docs/getting-started/installation/nuxt)
 covers integrating the CSS and app wrapper into an existing project.
@@ -291,7 +293,7 @@ Every section receives these default routes below its `basePath`:
 - tag archive: `/blog/tag/:tag`
 - author archive: `/blog/author/:author`
 - RSS: `/blog/rss.xml`
-- Atom: `/blog/atom.xml`
+- Atom: `/blog/atom.xml` when authorship is available
 
 Each route accepts an explicit path or `false`. This lets an application retain
 existing URLs or own selected pages itself:
@@ -319,6 +321,49 @@ defineBlogConfig({
 
 Module pages are optional. Custom pages can use the auto-imported
 `HBlogList`, `HBlogPostPage`, `useBlogPosts`, and `useBlogPost` APIs.
+
+### Section language and labels
+
+Set `locale: 'de'` or a German regional tag such as `de-CH` for German
+defaults, including `Alle` in the category filter. Other locales retain the
+English defaults. Section `labels` override individual values (`all`, `empty`,
+`previous`, `next`). A translated label never replaces a category key in
+the URL. The feed's `language` option only changes the RSS language.
+
+### Atom authorship and upgrades
+
+[Atom requires authorship](https://www.rfc-editor.org/rfc/rfc4287#section-4.1.1).
+For a section with one responsible person or organization, set its public
+name on `features.syndication.author`. Replace the example with the actual
+credit, or leave it out if every public post has its own byline.
+
+```ts
+defineBlogConfig({
+  sections: {
+    blog: {
+      collection: 'blog',
+      locale: 'de',
+      labels: { all: 'Alle Themen' },
+      features: { syndication: { author: 'Your editorial team' } },
+    },
+  },
+})
+```
+
+Each entry uses its Markdown `authors` in order. With an author collection,
+`features.authors.collection` maps each `username` to its `name`. Otherwise
+the supplied value is a public name or handle. Unresolved handles also appear
+verbatim. Use only public values. Entries without a byline inherit the feed
+author. Blog never infers an author from the title, host or copyright.
+
+**Before upgrading**, check every section with Atom enabled. Without a feed
+author, Nuxt logs a setup warning and the feed requires at least one public
+post and a nonblank byline on every public post. If that condition fails,
+the index omits the Atom link and its endpoint returns 404. A scheduled post
+without a byline can cause this when it becomes public. Set a feed author
+to keep that URL available through empty or partially credited archives, or
+set `atom: false` for RSS only. Existing Atom IDs, RSS GUIDs and URLs are
+unchanged. Rebuild prerendered feeds and index pages after changing credits.
 
 ### List pagination
 

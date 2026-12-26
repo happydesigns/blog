@@ -2,7 +2,7 @@ import type { CollectionQueryBuilder, Collections } from '@nuxt/content'
 import type { RuntimeConfig } from '@nuxt/schema'
 import type { BlogPublication, NormalizedBlogConfig, NormalizedBlogSection } from '../../core'
 import { queryCollection } from '@nuxt/content/server'
-import { readPublicBlogPosts } from '../utils/publication'
+import { atomAuthors, hasAtomFeed, readPublicBlogPosts } from '../utils/publication'
 import { getBlogPostCategories, joinBlogUrl } from '../../core'
 
 interface FeedPost extends BlogPublication {
@@ -75,19 +75,38 @@ function renderRss(section: NormalizedBlogSection, posts: FeedPost[], siteUrl: s
 </rss>`
 }
 
-function renderAtom(section: NormalizedBlogSection, posts: FeedPost[], siteUrl: string): string {
+function authorXml(name: string): string {
+  return `<author><name>${escapeXml(name)}</name></author>`
+}
+
+async function renderAtom(event: Parameters<typeof queryCollection>[0], section: NormalizedBlogSection, posts: FeedPost[], siteUrl: string) {
   if (!section.features.syndication)
     throw new Error(`[happydesigns/blog] Section "${section.key}" has no feed configuration.`)
   const feed = section.features.syndication
+  if (!hasAtomFeed(section, posts))
+    return
+
+  const bylines = posts.map(atomAuthors)
+  const names = new Map<string, string>()
+  if (section.features.authors) {
+    const usernames = [...new Set(bylines.flat())]
+    if (usernames.length) {
+      const query = queryCollection(event, section.features.authors.collection as keyof Collections) as unknown as CollectionQueryBuilder<{ username: string, name?: string }>
+      const people = await query.where('username', 'IN', usernames).select('username', 'name').all()
+      for (const person of people)
+        names.set(person.username, person.name?.trim() || person.username)
+    }
+  }
   const feedUrl = joinBlogUrl(siteUrl, feed.atom || section.basePath)
   const feedTitle = feed.title || section.title
   const updated = posts[0] ? publicationDate(posts[0]).toISOString() : new Date().toISOString()
-  const entries = posts.map(post => `
+  const entries = posts.map((post, index) => `
   <entry>
     <title>${escapeXml(post.title)}</title>
     <id>${escapeXml(joinBlogUrl(siteUrl, post.path))}</id>
     <link href="${escapeXml(joinBlogUrl(siteUrl, post.path))}" />
     <updated>${publicationDate(post).toISOString()}</updated>
+    ${bylines[index]?.map(username => authorXml(names.get(username) || username)).join('')}
     ${post.description ? `<summary>${escapeXml(post.description)}</summary>` : ''}
     ${getBlogPostCategories(post).map(category => `<category term="${escapeXml(category)}" />`).join('')}
   </entry>`).join('')
@@ -99,6 +118,7 @@ function renderAtom(section: NormalizedBlogSection, posts: FeedPost[], siteUrl: 
   <link href="${escapeXml(feedUrl)}" rel="self" />
   <link href="${escapeXml(joinBlogUrl(siteUrl, section.basePath))}" />
   <updated>${updated}</updated>
+  ${feed.author ? authorXml(feed.author) : ''}
   ${entries}
 </feed>`
 }
@@ -114,9 +134,12 @@ export async function renderFeed(event: Parameters<typeof queryCollection>[0], r
     : joinBlogUrl(requestUrl.origin, runtime.app.baseURL)
   const query = queryCollection(event, section.collection as keyof Collections) as unknown as CollectionQueryBuilder<FeedPost>
   const posts = await readPublicBlogPosts(query, section)
+  const body = format === 'rss' ? renderRss(section, posts, siteUrl) : await renderAtom(event, section, posts, siteUrl)
+  if (!body)
+    return
 
   return {
     contentType: `application/${format}+xml; charset=utf-8`,
-    body: format === 'rss' ? renderRss(section, posts, siteUrl) : renderAtom(section, posts, siteUrl),
+    body,
   }
 }

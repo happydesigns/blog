@@ -60,7 +60,25 @@ describe('Nuxt module runtime', async () => {
 
     const lastPage = await $fetch<string>('/blog?page=99')
     expect(lastPage).toContain('Third Blog Post')
-    expect(lastPage).not.toContain('<p>No posts found.</p>')
+    expect(lastPage).not.toContain('<p>Keine Beiträge gefunden.</p>')
+  })
+
+  it('keeps translated filter labels independent from category keys', async () => {
+    expect(await $fetch('/blog')).toContain('>Alle<')
+    expect(await $fetch('/partial')).toContain('>Gesamt<')
+    const filtered = await $fetch<string>('/blog?category=Alle')
+    expect(filtered).toContain('Third Blog Post')
+    expect(filtered).not.toContain('Hello Blog')
+    expect(await $fetch('/blog?category=Missing')).toContain('Keine Beiträge gefunden.')
+  })
+
+  it('withholds incomplete Atom feeds even on a page with only credited posts', async () => {
+    const page = await $fetch<string>('/partial?category=General')
+    expect(page).toContain('Hello Blog')
+    expect(page).toContain('href="/partial/rss.xml"')
+    expect(page).not.toContain('href="/partial/atom.xml"')
+    await expect($fetch('/partial/atom.xml')).rejects.toMatchObject({ statusCode: 404 })
+    expect(await $fetch('/partial/rss.xml', { responseType: 'text' })).toContain('Third Blog Post')
   })
 
   it('generates RSS and Atom feeds from the same visibility policy', async () => {
@@ -69,6 +87,11 @@ describe('Nuxt module runtime', async () => {
     expect(rss).not.toContain('Hidden Draft')
 
     const atom = await $fetch<string>('/blog/atom.xml', { responseType: 'text' })
+    expect(atom.split('<entry>')[0]).toContain('<author><name>Redaktion &amp; Team</name></author>')
+    expect(atom.split('<entry>')[1]).toContain('<author><name>Lee &amp; Co</name></author>')
+    expect(atom.split('<entry>')[1]).toContain('<author><name>Sam &lt;Editor&gt;</name></author>')
+    expect(atom.split('<entry>')[2]).not.toContain('<author>')
+    expect(rss).not.toContain('<author>')
     expect(atom).toContain('<title>Hello Blog</title>')
     expect(atom).not.toContain('Hidden Draft')
   })
