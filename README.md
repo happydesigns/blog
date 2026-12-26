@@ -59,8 +59,13 @@ keep that adapter. For local SQLite, allow the `better-sqlite3` native build
 in your pnpm workspace. The Lucide package supplies icons locally.
 
 ```bash
-pnpm add ./happydesigns-blog-0.1.0.tgz @nuxt/content@3.17.0 @nuxt/ui@4.13.2 @iconify-json/lucide@1.2.165 tailwindcss@4.3.5 zod@4.6.7 better-sqlite3@12.11.1
+pnpm add ./happydesigns-blog-0.1.0.tgz @nuxt/content@3.17.1 @nuxt/ui@4.13.3 @iconify-json/lucide@1.2.165 tailwindcss@4.3.5 zod@4.6.7 better-sqlite3@12.11.1
 ```
+
+The app chooses its server runtime. To match the Nuxt 4.7.1 playground on
+Node, [opt into Nitro 3](https://nuxt.com/docs/4.x/getting-started/upgrade#testing-nitro-v3)
+with `pnpm add nitro@3.0.26122300` in the app. Existing Nitro 2 apps can keep
+their runtime. Check the D1 limitations below before changing a Worker.
 
 ```ts
 // nuxt.config.ts
@@ -158,13 +163,25 @@ and app prefix. An explicit `siteUrl` is the full canonical base. Include
 any permanent mount path there. Keep the original base on temporary previews
 to preserve article URLs, RSS GUIDs and Atom IDs.
 
+On Nitro 3.0.26122300, configure the prefix **at build time** with
+`app.baseURL` or `NUXT_APP_BASE_URL=/preview/ pnpm build`. Changing the
+environment only at startup left the built feed routes at the old prefix.
+
 For Workers with [Nuxt Content and D1](https://content.nuxt.com/docs/getting-started/configuration#d1),
 test the first request against an empty, isolated database. Check the article
-and feed contents even if the list returns HTTP 200. With Nuxt 4.7.1, Content
-3.17.0 and Nitro 2.14.0, the local Worker imported the database at `/`.
-Under `/preview/`, Content requested the SQL dump at the root and the import
-failed even in a plain Nuxt Content app. Use a separate host at `/` for this
-combination until your deployment passes a cold import at its intended prefix.
+and feed contents even if the list returns HTTP 200. Local tests with Nuxt
+4.7.1 and the Cloudflare module preset found two different limits.
+
+- **Nitro 2.14.0 and Content 3.17.0** imported at `/`. Under `/preview/`,
+  Content requested the SQL dump at the root and the import failed.
+- **Nitro 3.0.26122300 and Content 3.17.1** served existing data at `/`,
+  but a fresh D1 import failed to load the SQL asset on an internal request.
+  The list was empty, articles returned 404 and feeds returned 500. At
+  `/preview/`, prerendering the Content dump failed during the build.
+
+Keep a working D1 deployment on its verified runtime until cold import and
+refresh pass at the intended prefix. Blog leaves asset serving and dump
+prerendering to the app.
 
 ## Configure multiple sections
 
@@ -379,10 +396,11 @@ pnpm verify
 ```
 
 The verification script lints, checks types, runs tests and builds the module.
-It installs the tarball in a clean Nuxt 4.5.2 app, compares the installed
-`dist/` inventory with the build, and checks runtime and TypeScript imports
-for all three public exports. It also tests both directions of a section
-policy change with a warm Content cache and builds the playground.
+It installs the tarball in clean Nuxt 4.7.1 / Nitro 3 and Nuxt 4.5.2 / Nitro 2
+apps. Both check the installed `dist/` inventory, runtime and TypeScript
+imports for all three public exports, mounted feeds and both directions of
+a section policy change with a warm Content cache. The final step builds
+the playground. These Node checks do not exercise Worker storage.
 See `ARCHITECTURE.md` for ownership, Comark readiness, extension, and removal
 boundaries.
 

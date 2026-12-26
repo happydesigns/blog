@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
@@ -9,13 +9,16 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+const minimum = process.argv.includes('--minimum')
+const nuxtVersion = minimum ? '4.5.2' : '4.7.1'
+const { dependencies: playground } = JSON.parse(await readFile(join(root, 'playground/package.json'), 'utf8'))
 const temporary = await mkdtemp(join(tmpdir(), 'happydesigns-blog-consumer-'))
 const fixture = join(temporary, 'app')
 const packageDir = join(temporary, 'package')
 const env = { ...process.env, CI: '1', NODE_PATH: '', NO_COLOR: '1' }
 const windows = process.platform === 'win32'
 
-function run(command, args, cwd) {
+function run(command, args, cwd, overrides = {}) {
   console.log(`[${basename(cwd)}] ${command} ${args.join(' ')}`)
   const useCmd = windows && command === 'pnpm'
   const executable = useCmd ? (process.env.ComSpec ?? 'cmd.exe') : command
@@ -23,7 +26,7 @@ function run(command, args, cwd) {
     ? ['/d', '/s', '/c', ['pnpm.cmd', ...args.map(arg => `"${arg.replaceAll('"', '""')}"`)].join(' ')]
     : args
   const result = spawnSync(executable, commandArgs, {
-    cwd, env, stdio: 'inherit', timeout: 300_000,
+    cwd, env: { ...env, ...overrides }, stdio: 'inherit', timeout: 300_000,
   })
   if (result.error)
     throw result.error
@@ -160,30 +163,33 @@ try {
     dependencies: {
       '@iconify-json/lucide': '1.2.165',
       '@happydesigns/blog': `file:${tarball}`,
-      '@nuxt/content': '3.15.2',
-      '@nuxt/ui': '4.10.0',
+      '@nuxt/content': minimum ? '3.15.2' : '3.17.1',
+      '@nuxt/ui': minimum ? '4.10.0' : '4.13.3',
       'better-sqlite3': '12.11.1',
-      'nuxt': '4.5.2',
-      'tailwindcss': '4.3.3',
-      'vue': '3.5.41',
-      'vue-router': '5.2.0',
-      'zod': '4.4.3',
+      ...(minimum ? {} : { nitro: playground.nitro }),
+      'nuxt': nuxtVersion,
+      'tailwindcss': minimum ? '4.3.3' : '4.3.5',
+      'vue': minimum ? '3.5.41' : '3.5.47',
+      'vue-router': minimum ? '5.2.0' : '5.7.1',
+      'zod': minimum ? '4.4.3' : '4.6.7',
     },
   }, null, 2)}\n`)
-  await write('pnpm-workspace.yaml', `allowBuilds:
-  better-sqlite3: true
-  esbuild: true
-  sharp: false
-  unrs-resolver: true
-  vue-demi: true
-overrides:
+  // Only the historical fixture needs its transitive versions pinned.
+  const minimumOverrides = `overrides:
   '@nuxt/icon': 2.5.0
   '@nuxt/kit': 4.5.2
   '@nuxtjs/color-mode': 4.0.1
   '@nuxtjs/mdc': 0.22.2
   nitropack: 2.13.4
   vite: 8.2.1
-`)
+`
+  await write('pnpm-workspace.yaml', `allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  sharp: false
+  unrs-resolver: true
+  vue-demi: true
+${minimum ? minimumOverrides : ''}`)
   await configure(false)
   await write('nuxt.config.ts', `import blog from './blog.config'
 
@@ -292,6 +298,13 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
   ], fixture)
   console.log('PASS installed dist inventory and TypeScript imports for all three public exports')
   run('pnpm', ['exec', 'nuxt', 'build'], fixture)
+  const { framework, versions } = JSON.parse(await readFile(join(fixture, '.output/nitro.json'), 'utf8'))
+  assert.equal(framework.version, nuxtVersion)
+  if (minimum)
+    assert.match(versions.nitro, /^2\./)
+  else
+    assert.equal(versions.nitro, playground.nitro)
+  console.log(`PASS Nuxt ${framework.version} built the consumer with Nitro ${versions.nitro}`)
 
   const started = await startServer()
   server = started.server
@@ -384,7 +397,9 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
   server.kill()
   await stopped
 
-  // Serve the same build under an app prefix, independently of section paths.
+  // Nitro 3 compiles the router base. Keep the runtime-only mount test on Nitro 2.
+  if (!minimum)
+    run('pnpm', ['exec', 'nuxt', 'build'], fixture, { NUXT_APP_BASE_URL: '/preview/' })
   const mounted = await startServer('/preview/')
   server = mounted.server
   const readMounted = async (path) => {
@@ -402,7 +417,10 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
     const href = `href="/preview/blog/${format}.xml"`
     assert(index.includes(href), href)
   }
-  assert.match(await readMounted('/blog/first'), /First packed blog article/)
+  const detail = await readMounted('/blog/first')
+  assert.match(detail, /Body unique to the first section/)
+  assert.match(detail, /<meta property="og:title" content="First packed blog article"/)
+  assert.match(detail, /<meta property="og:type" content="article"/)
   const journal = await readMounted('/journal/rss.xml')
   assert(journal.includes('<guid isPermaLink="true">https://example.org/journal/article/first</guid>'))
   console.log('PASS mounted feed discovery, fallback permalinks and explicit canonical site URL')

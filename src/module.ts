@@ -6,6 +6,7 @@ import {
   createResolver,
   defineNuxtModule,
   extendPages,
+  hasNuxtCompatibility,
 } from '@nuxt/kit'
 import { normalizeBlogConfig } from './core'
 
@@ -52,7 +53,7 @@ export default defineNuxtModule<BlogModuleOptions>({
       version: '>=4.10.0 <5',
     },
   },
-  setup(options, nuxt) {
+  async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
     const config = normalizeBlogConfig(options)
 
@@ -104,6 +105,11 @@ export default defineNuxtModule<BlogModuleOptions>({
       }
     })
 
+    // Older hosts can pin Kit before it supported per-runtime handler variants.
+    const legacyFeed = resolver.resolve('./runtime/server/feed.legacy')
+    const feedHandler = await hasNuxtCompatibility({ nuxt: '>=4.6.0' }, nuxt)
+      ? { nuxt: resolver.resolve('./runtime/server/feed.nuxt'), nitro2: legacyFeed }
+      : legacyFeed
     for (const section of Object.values(config.sections)) {
       if (!section.features.syndication)
         continue
@@ -111,7 +117,7 @@ export default defineNuxtModule<BlogModuleOptions>({
         if (route) {
           addServerHandler({
             route,
-            handler: resolver.resolve('./runtime/server/feed'),
+            handler: feedHandler,
           })
         }
       }

@@ -71,20 +71,20 @@
     "typecheck": "pnpm dev:prepare && vue-tsc --noEmit && cd playground && vue-tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest watch",
-    "test:consumer": "node scripts/validate-consumer.mjs",
+    "test:consumer": "node scripts/validate-consumer.mjs && node scripts/validate-consumer.mjs --minimum",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:consumer && pnpm dev:build"
   },
   "dependencies": {
-    "@nuxt/kit": "^4.5.2"
+    "@nuxt/kit": "^4.7.1"
   },
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.165",
-    "@nuxt/content": "^3.17.0",
+    "@nuxt/content": "^3.17.1",
     "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/module-builder": "^1.0.4",
     "@nuxt/schema": "^4.7.1",
     "@nuxt/test-utils": "^4.5.0",
-    "@nuxt/ui": "^4.13.2",
+    "@nuxt/ui": "^4.13.3",
     "@types/node": "^26.6.12",
     "better-sqlite3": "^12.11.1",
     "changelogen": "^0.6.2",

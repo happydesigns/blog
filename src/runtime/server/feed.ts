@@ -1,8 +1,7 @@
 import type { CollectionQueryBuilder, Collections } from '@nuxt/content'
-import type { H3Event } from 'h3'
+import type { RuntimeConfig } from '@nuxt/schema'
 import type { BlogPublication, NormalizedBlogConfig, NormalizedBlogSection } from '../../core'
-import { createError, defineEventHandler, getRequestURL, setHeader } from 'h3'
-import { queryCollection, useRuntimeConfig } from '#imports'
+import { queryCollection } from '@nuxt/content/server'
 import { readPublicBlogPosts } from '../utils/publication'
 import { getBlogPostCategories, joinBlogUrl } from '../../core'
 
@@ -10,8 +9,6 @@ interface FeedPost extends BlogPublication {
   path: string
   title: string
 }
-
-type QueryCollectionWithEvent = <T extends keyof Collections>(event: H3Event, collection: T) => CollectionQueryBuilder<Collections[T]>
 
 function escapeXml(value: unknown): string {
   return String(value ?? '')
@@ -33,7 +30,7 @@ function publicationDate(post: FeedPost): Date {
   return new Date(0)
 }
 
-function findSection(config: NormalizedBlogConfig, baseURL: string, path: string): { section: NormalizedBlogSection, format: 'rss' | 'atom' } {
+function findSection(config: NormalizedBlogConfig, baseURL: string, path: string): { section: NormalizedBlogSection, format: 'rss' | 'atom' } | undefined {
   for (const section of Object.values(config.sections)) {
     const feed = section.features.syndication
     if (!feed)
@@ -43,7 +40,6 @@ function findSection(config: NormalizedBlogConfig, baseURL: string, path: string
     if (feed.atom && joinBlogUrl(baseURL, feed.atom) === path)
       return { section, format: 'atom' }
   }
-  throw createError({ statusCode: 404, statusMessage: 'Feed not found' })
 }
 
 function renderRss(section: NormalizedBlogSection, posts: FeedPost[], siteUrl: string): string {
@@ -107,22 +103,20 @@ function renderAtom(section: NormalizedBlogSection, posts: FeedPost[], siteUrl: 
 </feed>`
 }
 
-export default defineEventHandler(async (event) => {
-  const requestUrl = getRequestURL(event)
-  const runtime = useRuntimeConfig(event)
+export async function renderFeed(event: Parameters<typeof queryCollection>[0], requestUrl: URL, runtime: RuntimeConfig) {
   const config = runtime.public.happydesignsBlog as unknown as NormalizedBlogConfig
-  const { section, format } = findSection(config, runtime.app.baseURL, requestUrl.pathname)
+  const match = findSection(config, runtime.app.baseURL, requestUrl.pathname)
+  if (!match)
+    return
+  const { section, format } = match
   const siteUrl = section.features.syndication && section.features.syndication.siteUrl
     ? section.features.syndication.siteUrl
     : joinBlogUrl(requestUrl.origin, runtime.app.baseURL)
-  const query = (queryCollection as QueryCollectionWithEvent)(event, section.collection as keyof Collections) as unknown as CollectionQueryBuilder<FeedPost>
+  const query = queryCollection(event, section.collection as keyof Collections) as unknown as CollectionQueryBuilder<FeedPost>
   const posts = await readPublicBlogPosts(query, section)
 
-  if (format === 'rss') {
-    setHeader(event, 'content-type', 'application/rss+xml; charset=utf-8')
-    return renderRss(section, posts, siteUrl)
+  return {
+    contentType: `application/${format}+xml; charset=utf-8`,
+    body: format === 'rss' ? renderRss(section, posts, siteUrl) : renderAtom(section, posts, siteUrl),
   }
-
-  setHeader(event, 'content-type', 'application/atom+xml; charset=utf-8')
-  return renderAtom(section, posts, siteUrl)
-})
+}
