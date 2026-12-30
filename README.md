@@ -2,6 +2,10 @@
 
 Reusable publication capability for Nuxt Content websites.
 
+[Quick start](https://github.com/happydesigns/blog/blob/main/docs/content/docs/1.getting-started.md) ·
+[Archive and upgrade guide](https://github.com/happydesigns/blog/blob/main/docs/content/docs/2.archive.md) ·
+[Generated API reference](https://github.com/happydesigns/blog/blob/main/docs/content/docs/3.api.md)
+
 `@happydesigns/blog` owns the complete Blog use case: publication rules,
 archives, configurable routes, feeds, and a Nuxt UI based default experience.
 One application can install several independent sections such as a blog, news,
@@ -326,7 +330,7 @@ Module pages are optional. Custom pages can use the auto-imported
 
 Set `locale: 'de'` or a German regional tag such as `de-CH` for German
 defaults, including `Alle` in the category filter. Other locales retain the
-English defaults. Section `labels` override individual values (`all`, `empty`,
+English defaults. Section `labels` override individual values (`all`, `search`, `empty`,
 `previous`, `next`). A translated label never replaces a category key in
 the URL. The feed's `language` option only changes the RSS language.
 
@@ -396,7 +400,53 @@ Set `itemsPerPage` on a section to define its default page size. `HBlogList`
 keeps the current page in the `page` query parameter, resets it when the
 category changes, and clamps stale or invalid pages to the available range.
 Individual lists can override `itemsPerPage` or hide the controls with
-`showPagination="false"`, which is useful for a short latest-posts preview.
+`:show-pagination="false"`, which is useful for a short latest-posts preview.
+
+### Opt into archive search
+
+Set `features.list.search: true` on a section or add `show-search` to an
+individual `HBlogList`. The default leaves an application's `?q` untouched.
+Override `labels.search` to localize the input. A teaser can opt out with
+`<HBlogList section="blog" :show-search="false" />`.
+
+```ts
+// nuxt.config.ts — merge into your existing section
+export default defineNuxtConfig({
+  blog: {
+    sections: {
+      blog: {
+        collection: 'article',
+        locale: 'de',
+        features: { list: { previewImages: false, search: true } },
+      },
+    },
+  },
+})
+```
+
+Try `/blog?q=gruesse&category=Notes`. The input searches the title or
+Content's resolved description, which may come from the opening paragraph.
+It matches a trimmed, case-insensitive literal phrase within one field.
+German locales also match `ae`, `oe`, `ue` and `ss` for `ä`, `ö`, `ü` and `ß`.
+Changing the search resets `page` and keeps other query parameters.
+Search runs on the public index before pagination. Feeds stay section-wide.
+The module does not index full bodies or arbitrary custom fields.
+
+For a custom page, pass a reactive `search` to `useBlogPosts`. If your
+application already loads a public index and owns extra filters or a
+load-more button, use the core predicate before slicing that index.
+
+```ts
+import { createBlogSearch } from '@happydesigns/blog/core'
+
+const matching = publicPosts.filter(createBlogSearch(query, 'de'))
+const visible = matching.slice(0, limit)
+```
+
+The predicate only matches text. The application remains responsible for
+visibility in a custom query. Keep private drafts outside all public Content
+sources. Reverting the option restores the previous archive without changing
+content, article paths or feed IDs.
 
 ## Publication rules
 

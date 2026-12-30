@@ -1,11 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import {
+  createBlogSearch,
   defineBlogConfig,
   getBlogPostCategories,
   isBlogPostVisible,
   normalizeBlogConfig,
   paginateBlogItems,
 } from '../src/core'
+
+describe('archive search', () => {
+  it('matches a literal phrase in title or description, never the body', () => {
+    const articles = [
+      { title: 'Field [Notes]' },
+      { title: 'Archive', description: 'From the field [notes].' },
+      { title: 'Archive', body: 'Field [notes]' },
+    ]
+    expect(articles.filter(createBlogSearch(' FIELD [notes] '))).toEqual(articles.slice(0, 2))
+    expect(articles.filter(createBlogSearch('   '))).toEqual(articles)
+    expect(createBlogSearch('café')({ title: 'Cafe\u0301' })).toBe(true)
+    expect(createBlogSearch('post second')({ title: 'Second Blog Post', description: 'Second page' })).toBe(false)
+  })
+
+  it('folds German spelling variants only for German sections', () => {
+    const entry = { title: 'Äpfel, Öl und süße Grüße' }
+    expect(createBlogSearch('aepfel, oel und suesse gruesse', 'de-CH')(entry)).toBe(true)
+    expect(createBlogSearch('Grüße', 'DE')({ description: 'Gruesse' })).toBe(true)
+    expect(createBlogSearch('gruesse', 'en')(entry)).toBe(false)
+  })
+})
 
 describe('publication visibility', () => {
   const now = new Date('2026-08-15T12:00:00Z')
@@ -68,9 +90,9 @@ describe('section configuration', () => {
         other: { collection: 'other', locale: 'fr' },
       },
     })
-    expect(sections.de?.labels).toEqual({ all: 'Alle', empty: 'Keine Beiträge gefunden.', previous: 'Zurück', next: 'Weiter' })
-    expect(sections.regional?.labels).toEqual({ all: 'Alle Themen', empty: 'Keine Beiträge gefunden.', previous: 'Zurück', next: 'Mehr' })
-    expect(sections.en?.labels).toMatchObject({ all: 'All', empty: 'Nothing here' })
+    expect(sections.de?.labels).toEqual({ all: 'Alle', search: 'Beiträge durchsuchen', empty: 'Keine Beiträge gefunden.', previous: 'Zurück', next: 'Weiter' })
+    expect(sections.regional?.labels).toEqual({ all: 'Alle Themen', search: 'Beiträge durchsuchen', empty: 'Keine Beiträge gefunden.', previous: 'Zurück', next: 'Mehr' })
+    expect(sections.en?.labels).toMatchObject({ all: 'All', search: 'Search posts', empty: 'Nothing here' })
     expect(sections.other?.labels).toEqual(normalizeBlogConfig().sections.blog?.labels)
   })
 
@@ -84,6 +106,7 @@ describe('section configuration', () => {
 
     expect(config.sections.blog?.routes.post).toBe('/blog/[...slug]')
     expect(config.sections.blog?.features.list.previewImages).toBe(true)
+    expect(config.sections.blog?.features.list.search).toBe(false)
     expect(config.sections.blog?.features.syndication && config.sections.blog.features.syndication.rss).toBe('/blog/rss.xml')
     expect(config.sections.news?.routes.category).toBe('/news/category/:category')
     expect(config.sections.news?.features.syndication).toBe(false)

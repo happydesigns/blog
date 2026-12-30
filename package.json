@@ -65,6 +65,7 @@
     "dev": "pnpm dev:prepare && nuxt dev playground",
     "dev:build": "nuxt build playground",
     "dev:prepare": "pnpm clean:dist && nuxt-module-build build --stub && nuxt-module-build prepare && nuxt prepare playground",
+    "docs:api": "node scripts/generate-api.mjs --write",
     "release": "pnpm release:prepare",
     "release:prepare": "pnpm verify && node scripts/prepare-release.mjs && pnpm pack --pack-destination reports/release",
     "lint": "eslint .",

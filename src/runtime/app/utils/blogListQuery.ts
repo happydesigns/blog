@@ -7,6 +7,7 @@ export interface BuildBlogListQueryOptions {
   allLabel: string
   fixedCategory?: string
   resetPage?: boolean
+  search?: string
 }
 
 export function readBlogQueryValue(value: BlogQueryValue): string | undefined {
@@ -22,7 +23,14 @@ export function readBlogPage(value: BlogQueryValue): number {
 export function buildBlogListQuery(currentQuery: BlogQuery, options: BuildBlogListQueryOptions): BlogQuery {
   const query = { ...currentQuery }
 
-  if (options.resetPage || options.page === 1)
+  if (options.search !== undefined) {
+    if (options.search)
+      query.q = options.search
+    else
+      delete query.q
+  }
+
+  if (options.resetPage || options.search !== undefined || options.page === 1)
     delete query.page
   else
     query.page = String(options.page)

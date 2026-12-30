@@ -12,6 +12,7 @@ export default defineBlogConfig({
         empty: 'No published posts yet.',
       },
       features: {
+        list: { search: true },
         authors: { collection: 'author' },
         taxonomy: {
           categories: {

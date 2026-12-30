@@ -70,6 +70,7 @@ const features = [
           :items-per-page="3"
           :show-categories="false"
           :show-pagination="false"
+          :show-search="false"
         />
       </template>
     </UPageSection>

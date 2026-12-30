@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { buildBlogListQuery, readBlogPage } from '../src/runtime/app/utils/blogListQuery'
 
 describe('Blog list query state', () => {
+  it('resets the page on search edits and keeps filters and unrelated parameters', () => {
+    const filters = { category: 'Field', ref: ['index', 'archive'] }
+    const options = { page: 3, allLabel: 'All', selectedCategory: 'Field' }
+    const found = buildBlogListQuery({ ...filters, page: '3' }, { ...options, search: 'A & B ' })
+    expect(found).toEqual({ ...filters, q: 'A & B ' })
+    expect(buildBlogListQuery(found, options)).toEqual({ ...found, page: '3' })
+    expect(buildBlogListQuery(found, { ...options, search: '' })).toEqual(filters)
+  })
+
   it('keeps unrelated query values while changing pages', () => {
     expect(buildBlogListQuery({ search: 'nuxt', category: 'Product' }, {
       page: 2,
