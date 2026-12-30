@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- Keep malformed release dates and quoted null statuses hidden when Nuxt
+  Content converts text to SQL NULL. Rebuild cached Content from source.
 - Preserve zoned `updatedAt` values in Content, article metadata and Atom.
   The feed uses the latest visible entry time. Rebuild Content from source
   when upgrading from date-only storage. Existing URLs, RSS publication

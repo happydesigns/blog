@@ -9,7 +9,7 @@ import {
   hasNuxtCompatibility,
   useLogger,
 } from '@nuxt/kit'
-import { normalizeBlogConfig } from './core'
+import { normalizeBlogConfig, parseBlogReleaseTime } from './core'
 
 export type {
   BlogAuthorOptions,
@@ -69,6 +69,12 @@ export default defineNuxtModule<BlogModuleOptions>({
       // Content coerces non-empty strings such as "false" to true for Boolean columns.
       if (content.published != null && typeof content.published !== 'boolean')
         content.published = false
+      // Content stores the strings "null" and "NULL" as SQL NULL. Keep a
+      // malformed release or status distinct from a genuine omission.
+      const { status, publishedAt } = content
+      const invalidStatus = status != null && (typeof status !== 'string' || status === 'null' || status === 'NULL')
+      if (invalidStatus || parseBlogReleaseTime(publishedAt) === 'invalid')
+        content.status = 'draft'
     })
 
     addComponentsDir({

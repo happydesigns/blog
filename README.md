@@ -426,6 +426,11 @@ set, the post becomes public at that instant. Use
 custom queries also intend to admit legacy nulls. Preview access is never
 inferred from a query parameter.
 
+The collection adapter marks an invalid release or a status that would be
+coerced to SQL NULL (such as the quoted strings `"null"` and `"NULL"`) as a
+draft before caching. An omitted release or a real YAML null remains unset.
+Rebuild the Content database from source when upgrading an existing cache.
+
 ### Dates and ordering
 
 - A calendar date such as `2024-02-29` means midnight UTC.
