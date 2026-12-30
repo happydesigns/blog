@@ -11,14 +11,29 @@ describe('publication visibility', () => {
   const now = new Date('2026-08-15T12:00:00Z')
 
   it('preserves legacy published documents', () => {
+    expect(isBlogPostVisible({}, now)).toBe(true)
+    expect(isBlogPostVisible({ published: null }, now)).toBe(false)
+    expect(isBlogPostVisible({ published: null }, now, { includeNullPublished: true })).toBe(true)
     expect(isBlogPostVisible({ published: true }, now)).toBe(true)
     expect(isBlogPostVisible({ published: false }, now)).toBe(false)
+  })
+
+  it('keeps vetoes and release instants authoritative with legacy flags enabled', () => {
+    const options = { includeNullPublished: true }
+    expect(isBlogPostVisible({ published: false, status: 'published' }, now, options)).toBe(false)
+    expect(isBlogPostVisible({ published: null, status: 'draft' }, now, options)).toBe(false)
+    expect(isBlogPostVisible({ published: null, status: 'scheduled' }, now, options)).toBe(false)
+    expect(isBlogPostVisible({ published: null, publishedAt: '2026-08-15T14:00:00.001+02:00' }, now, options)).toBe(false)
+    expect(isBlogPostVisible({ published: null, publishedAt: '2026-08-15T14:00:00+02:00' }, now, options)).toBe(true)
+    expect(isBlogPostVisible({ published: true, publishedAt: 'invalid' }, now, options)).toBe(false)
   })
 
   it('handles drafts and scheduled publication consistently', () => {
     expect(isBlogPostVisible({ published: true, status: 'draft' }, now)).toBe(false)
     expect(isBlogPostVisible({ published: true, status: 'scheduled', publishedAt: '2026-08-15T11:00:00Z' }, now)).toBe(true)
     expect(isBlogPostVisible({ published: true, status: 'scheduled', publishedAt: '2026-08-15T13:00:00Z' }, now)).toBe(false)
+    expect(isBlogPostVisible({ status: 'scheduled', publishedAt: now }, now)).toBe(true)
+    expect(isBlogPostVisible({ status: 'scheduled', publishedAt: new Date(now.getTime() + 1) }, now)).toBe(false)
     expect(isBlogPostVisible({ published: true, status: 'scheduled' }, now)).toBe(false)
     expect(isBlogPostVisible({ published: true, status: 'published', publishedAt: '2026-08-15T13:00:00Z' }, now)).toBe(false)
   })
@@ -44,6 +59,21 @@ describe('pagination', () => {
 })
 
 describe('section configuration', () => {
+  it('uses per-section locale defaults without overwriting explicit labels', () => {
+    const { sections } = normalizeBlogConfig({
+      sections: {
+        de: { collection: 'de', locale: 'de' },
+        regional: { collection: 'regional', locale: 'DE-CH', labels: { all: 'Alle Themen', next: 'Mehr' } },
+        en: { collection: 'en', locale: 'en-GB', labels: { empty: 'Nothing here' } },
+        other: { collection: 'other', locale: 'fr' },
+      },
+    })
+    expect(sections.de?.labels).toEqual({ all: 'Alle', empty: 'Keine Beiträge gefunden.', previous: 'Zurück', next: 'Weiter' })
+    expect(sections.regional?.labels).toEqual({ all: 'Alle Themen', empty: 'Keine Beiträge gefunden.', previous: 'Zurück', next: 'Mehr' })
+    expect(sections.en?.labels).toMatchObject({ all: 'All', empty: 'Nothing here' })
+    expect(sections.other?.labels).toEqual(normalizeBlogConfig().sections.blog?.labels)
+  })
+
   it('normalizes independent routes for several sections', () => {
     const config = normalizeBlogConfig(defineBlogConfig({
       sections: {

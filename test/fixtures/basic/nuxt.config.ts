@@ -6,5 +6,7 @@ export default defineNuxtConfig({
     [BlogModule, blog],
   ],
   css: ['~/assets/css/main.css'],
+  ui: { fonts: false },
   compatibilityDate: '2026-08-15',
+  icon: { serverBundle: 'local', fallbackToApi: false },
 })

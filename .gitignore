@@ -1,6 +1,10 @@
 # Dependencies
 node_modules
 
+# Generated package
+/dist/
+/happydesigns-blog-*.tgz
+
 # Logs
 *.log*
 

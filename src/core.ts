@@ -25,6 +25,8 @@ export interface BlogSectionRoutes {
 export interface BlogFeedOptions {
   rss?: string | false
   atom?: string | false
+  /** Public person or organization credited by Atom for entries without their own authors. */
+  author?: string
   title?: string
   description?: string
   siteUrl?: string
@@ -59,6 +61,8 @@ export interface BlogSectionOptions {
   description?: string
   locale?: string
   itemsPerPage?: number
+  /** Include legacy rows with a null publication flag after checking their status and release date. */
+  includeNullPublished?: boolean
   features?: BlogSectionFeatures
   /** @deprecated Use `features.list.previewImages`. */
   showPreviewImages?: boolean
@@ -88,6 +92,7 @@ export interface NormalizedBlogSection {
   description?: string
   locale: string
   itemsPerPage: number
+  includeNullPublished: boolean
   sort: {
     field: string
     direction: BlogSortDirection
@@ -111,9 +116,9 @@ export interface BlogPublication {
   title?: string
   description?: string
   date?: string | Date
-  publishedAt?: string | Date
+  publishedAt?: string | Date | null
   updatedAt?: string | Date
-  published?: boolean
+  published?: boolean | null
   status?: BlogPublicationStatus
   authors?: string[]
   category?: string
@@ -141,6 +146,13 @@ const defaultLabels: BlogLabels = {
   empty: 'No posts found.',
   previous: 'Previous',
   next: 'Next',
+}
+
+const germanLabels: BlogLabels = {
+  all: 'Alle',
+  empty: 'Keine Beiträge gefunden.',
+  previous: 'Zurück',
+  next: 'Weiter',
 }
 
 export function defineBlogConfig<const T extends BlogModuleOptions>(config: T): T {
@@ -177,6 +189,7 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
     if (!input.collection?.trim())
       throw new Error(`[happydesigns/blog] Section "${key}" needs a collection.`)
 
+    const locale = input.locale ?? 'en'
     const basePath = normalizeBasePath(input.basePath ?? `/${key}`)
     const routesDisabled = input.routes === false
     let routeInput: Partial<BlogSectionRoutes> = {}
@@ -197,6 +210,7 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
       ? false
       : {
           ...syndicationInput,
+          author: syndicationInput?.author?.trim() || undefined,
           rss: normalizeRoute(syndicationInput?.rss, `${basePath}/rss.xml`),
           atom: normalizeRoute(syndicationInput?.atom, `${basePath}/atom.xml`),
         }
@@ -229,13 +243,14 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
       basePath,
       title: input.title ?? key.charAt(0).toUpperCase() + key.slice(1),
       description: input.description,
-      locale: input.locale ?? 'en',
+      locale,
       itemsPerPage: input.itemsPerPage ?? 12,
+      includeNullPublished: input.includeNullPublished === true,
       sort: {
         field: input.sort?.field ?? 'date',
         direction: input.sort?.direction ?? 'DESC',
       },
-      labels: { ...defaultLabels, ...input.labels },
+      labels: { ...(/^de(?:-|$)/i.test(locale) ? germanLabels : defaultLabels), ...input.labels },
       features: {
         list: { previewImages },
         authors,
@@ -249,25 +264,45 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
   return { sections }
 }
 
-function toTimestamp(value: unknown): number | null {
-  if (!(value instanceof Date) && typeof value !== 'string')
-    return null
-  const timestamp = new Date(value).getTime()
-  return Number.isFinite(timestamp) ? timestamp : null
+const releasePattern = /^(\d{4}-\d{2}-\d{2})(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/
+
+/** Epoch milliseconds, or a distinct result for an absent or malformed release. */
+export function parseBlogReleaseTime(value: unknown): number | 'missing' | 'invalid' {
+  if (value == null)
+    return 'missing'
+  if (value instanceof Date)
+    return Number.isFinite(value.getTime()) ? value.getTime() : 'invalid'
+  if (typeof value !== 'string')
+    return 'invalid'
+
+  // Validate the written day before applying the offset. Date.parse alone rolls
+  // some impossible dates into the next month and discards sub-milliseconds.
+  const day = releasePattern.exec(value)?.[1]
+  if (!day)
+    return 'invalid'
+  const midnight = new Date(day)
+  if (!Number.isFinite(midnight.getTime()) || !midnight.toISOString().startsWith(day))
+    return 'invalid'
+  const timestamp = value === day ? midnight.getTime() : Date.parse(value)
+  return Number.isFinite(timestamp) ? timestamp : 'invalid'
 }
 
-export function isBlogPostVisible(post: BlogPublication, now: Date = new Date()): boolean {
-  if (post.published === false || post.status === 'draft')
+export function isBlogPostVisible(
+  post: BlogPublication,
+  now: Date = new Date(),
+  { includeNullPublished = false }: Pick<BlogSectionOptions, 'includeNullPublished'> = {},
+): boolean {
+  const published = post.published === null
+    ? includeNullPublished === true
+    : post.published === undefined || post.published === true
+  if (!published)
     return false
-
-  const publishAt = toTimestamp(post.publishedAt)
-  if (publishAt !== null && publishAt > now.getTime())
+  if (post.status != null && post.status !== 'published' && post.status !== 'scheduled')
     return false
-
-  if (post.status === 'scheduled')
-    return publishAt !== null && publishAt <= now.getTime()
-
-  return true
+  const publishAt = parseBlogReleaseTime(post.publishedAt)
+  if (publishAt === 'missing')
+    return post.status !== 'scheduled'
+  return publishAt !== 'invalid' && publishAt <= now.getTime()
 }
 
 export function getBlogPostCategories(post: BlogPublication): string[] {

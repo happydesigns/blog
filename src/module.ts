@@ -6,8 +6,10 @@ import {
   createResolver,
   defineNuxtModule,
   extendPages,
+  hasNuxtCompatibility,
+  useLogger,
 } from '@nuxt/kit'
-import { normalizeBlogConfig } from './core'
+import { normalizeBlogConfig, parseBlogReleaseTime } from './core'
 
 export type {
   BlogAuthorOptions,
@@ -52,11 +54,28 @@ export default defineNuxtModule<BlogModuleOptions>({
       version: '>=4.10.0 <5',
     },
   },
-  setup(options, nuxt) {
+  async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
     const config = normalizeBlogConfig(options)
 
     ;(nuxt.options.runtimeConfig.public as Record<string, unknown>).happydesignsBlog = config
+
+    // Parsed rows are cached per collection. Never bake a section's opt-in into them.
+    nuxt.hook('content:file:afterParse', ({ collection, content }) => {
+      if (!('blogDefaultPublished' in collection))
+        return
+      if (content.published === undefined && collection.blogDefaultPublished === true)
+        content.published = true
+      // Content coerces non-empty strings such as "false" to true for Boolean columns.
+      if (content.published != null && typeof content.published !== 'boolean')
+        content.published = false
+      // Content stores the strings "null" and "NULL" as SQL NULL. Keep a
+      // malformed release or status distinct from a genuine omission.
+      const { status, publishedAt } = content
+      const invalidStatus = status != null && (typeof status !== 'string' || status === 'null' || status === 'NULL')
+      if (invalidStatus || parseBlogReleaseTime(publishedAt) === 'invalid')
+        content.status = 'draft'
+    })
 
     addComponentsDir({
       path: resolver.resolve('./runtime/app/components'),
@@ -93,14 +112,24 @@ export default defineNuxtModule<BlogModuleOptions>({
       }
     })
 
+    // Older hosts can pin Kit before it supported per-runtime handler variants.
+    const legacyFeed = resolver.resolve('./runtime/server/feed.legacy')
+    const feedHandler = await hasNuxtCompatibility({ nuxt: '>=4.6.0' }, nuxt)
+      ? { nuxt: resolver.resolve('./runtime/server/feed.nuxt'), nitro2: legacyFeed }
+      : legacyFeed
     for (const section of Object.values(config.sections)) {
       if (!section.features.syndication)
         continue
+      if (section.features.syndication.atom && !section.features.syndication.author) {
+        useLogger('happydesigns/blog').warn(
+          `Section "${section.key}" can serve Atom only when every public post has authors. Set features.syndication.author to a real name or features.syndication.atom to false.`,
+        )
+      }
       for (const route of [section.features.syndication.rss, section.features.syndication.atom]) {
         if (route) {
           addServerHandler({
             route,
-            handler: resolver.resolve('./runtime/server/feed'),
+            handler: feedHandler,
           })
         }
       }
