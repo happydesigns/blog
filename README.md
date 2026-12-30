@@ -2,6 +2,10 @@
 
 Reusable publication capability for Nuxt Content websites.
 
+[Quick start](https://github.com/happydesigns/blog/blob/main/docs/content/docs/1.getting-started.md) ·
+[Archive and upgrade guide](https://github.com/happydesigns/blog/blob/main/docs/content/docs/2.archive.md) ·
+[Generated API reference](https://github.com/happydesigns/blog/blob/main/docs/content/docs/3.api.md)
+
 `@happydesigns/blog` owns the complete Blog use case: publication rules,
 archives, configurable routes, feeds, and a Nuxt UI based default experience.
 One application can install several independent sections such as a blog, news,

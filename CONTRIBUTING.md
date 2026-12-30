@@ -27,6 +27,14 @@ in `package.json`. Keep generated `dist/` files out of Git. CI starts from a
 checkout without `dist/`. The packed consumer checks the installed files
 against the build and exercises the public JavaScript and TypeScript imports.
 
+## Maintain the guide
+
+Edit the Docus pages in `docs/content/docs/`. Run `pnpm docs:api` after changing
+exported types, function parameters, composable options or component props.
+Review the generated `3.api.md` diff with the change. The test suite checks it
+against the TypeScript and Vue sources. Keep examples and upgrade guidance in
+the authored pages. The shared documentation host supplies Docus and Brand.
+
 ## Prepare a release
 
 Start from a clean checkout with complete history and tags. Set the intended
