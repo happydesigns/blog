@@ -14,23 +14,26 @@ const props = withDefaults(defineProps<{
   showCategories?: boolean
   showPagination?: boolean
   showPreviewImages?: boolean
+  showSearch?: boolean
 }>(), {
   orientation: 'horizontal',
   showCategories: true,
   showPagination: true,
   showPreviewImages: undefined,
+  showSearch: undefined,
 })
 
 const emit = defineEmits<{ atomAvailable: [available: boolean] }>()
 const { section } = useBlogSection(() => props.section)
 // A category key can be identical to the translated reset label.
-const { page, selectedCategory, queryForPage, updateQuery } = useBlogListState({
+const { page, selectedCategory, search, linkForPage, updateQuery } = useBlogListState({
   allLabel: ref(''),
   fixedCategory: computed(() => props.category),
 })
 const effectiveCategory = computed(() => selectedCategory.value || undefined)
 const itemsPerPage = computed(() => props.itemsPerPage ?? section.value.itemsPerPage)
 const showPreviewImages = computed(() => props.showPreviewImages ?? section.value.features.list.previewImages)
+const showSearch = computed(() => props.showSearch ?? section.value.features.list.search)
 const taxonomyCategories = computed(() => section.value.features.taxonomy
   ? section.value.features.taxonomy.categories
   : {})
@@ -42,24 +45,17 @@ const { data, status } = await useBlogPosts({
   category: effectiveCategory,
   tag: () => props.tag,
   author: () => props.author,
+  search: () => showSearch.value ? search.value : undefined,
 })
 
 watch(() => data.value.hasAtomFeed, available => emit('atomAvailable', available), { immediate: true })
 
-let correctingPage = false
-
-watch(() => data.value.page, async (validPage) => {
-  if (!import.meta.client || validPage === page.value)
+watch([status, () => data.value.page], async ([state, validPage]) => {
+  if (!import.meta.client || state !== 'success' || validPage === page.value)
     return
 
-  correctingPage = true
-  try {
-    page.value = validPage
-    await updateQuery({ replace: true })
-  }
-  finally {
-    correctingPage = false
-  }
+  page.value = validPage
+  await updateQuery({ replace: true })
 }, { immediate: true })
 
 const categories = computed(() => [
@@ -77,17 +73,32 @@ const categories = computed(() => [
   },
 })))
 
-watch(page, () => {
-  if (correctingPage)
-    return
-  void updateQuery()
-  if (import.meta.client)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-})
+// UPagination links already navigate. Writing back from a route watcher
+// would turn history traversal into a new navigation.
+function scrollToStart() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 </script>
 
 <template>
   <div class="flex flex-col gap-8">
+    <UInput
+      v-if="showSearch"
+      v-model="search"
+      type="search"
+      icon="i-lucide-search"
+      :aria-label="section.labels.search"
+      :placeholder="section.labels.search"
+      class="w-full"
+    >
+      <template #trailing>
+        <span
+          role="status"
+          class="text-muted"
+        >{{ data.total }}</span>
+      </template>
+    </UInput>
+
     <UNavigationMenu
       v-if="showCategories && !category && Object.keys(taxonomyCategories).length > 0"
       :items="categories"
@@ -164,10 +175,11 @@ watch(page, () => {
       class="flex justify-center"
     >
       <UPagination
-        v-model:page="page"
+        :page="page"
         :total="data.total"
         :items-per-page="itemsPerPage"
-        :to="targetPage => ({ query: queryForPage(targetPage) })"
+        :to="linkForPage"
+        @update:page="scrollToStart"
       />
     </div>
   </div>

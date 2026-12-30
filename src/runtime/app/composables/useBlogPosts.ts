@@ -5,7 +5,7 @@ import type { BlogPublication } from '../../../core'
 import { computed, toValue } from 'vue'
 import { queryCollection, useAsyncData } from '#imports'
 import { hasAtomFeed, publicationFields, readPublicBlogPosts } from '../../utils/publication'
-import { getBlogPostCategories, paginateBlogItems } from '../../../core'
+import { createBlogSearch, getBlogPostCategories, paginateBlogItems } from '../../../core'
 import { useBlogSection } from './useBlogSection'
 
 export type BlogPostDocument = PageCollectionItemBase & BlogPublication & {
@@ -24,6 +24,7 @@ export interface UseBlogPostsOptions {
   category?: MaybeRefOrGetter<string | undefined>
   tag?: MaybeRefOrGetter<string | undefined>
   author?: MaybeRefOrGetter<string | undefined>
+  search?: MaybeRefOrGetter<string | undefined>
   lazy?: MaybeRefOrGetter<boolean | undefined>
 }
 
@@ -59,28 +60,32 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
   const category = computed(() => toValue(options.category))
   const tag = computed(() => toValue(options.tag))
   const author = computed(() => toValue(options.author))
+  const search = computed(() => toValue(options.search)?.trim() ?? '')
 
-  const asyncKey = computed(() => [
-    'happydesigns-blog',
+  const asyncKey = computed(() => `happydesigns-blog:${JSON.stringify([
     sectionKey.value,
     page.value,
     itemsPerPage.value,
     category.value ?? '',
     tag.value ?? '',
     author.value ?? '',
-  ].join(':'))
+    search.value,
+  ])}`)
 
   return useAsyncData(asyncKey, async () => {
     const currentSection = section.value
     const now = new Date()
     const indexQuery = queryCollection(currentSection.collection as keyof Collections) as unknown as CollectionQueryBuilder<BlogPostDocument>
 
-    const index = indexQuery.select('path', 'category', 'categories', 'tags', 'authors', ...publicationFields(currentSection))
+    const searchFields = search.value ? ['title', 'description'] as const : []
+    const matches = createBlogSearch(search.value, currentSection.locale)
+    const index = indexQuery.select('path', 'category', 'categories', 'tags', 'authors', ...publicationFields(currentSection), ...searchFields)
     const publicPosts = await readPublicBlogPosts(index, currentSection, now)
     const visiblePosts = publicPosts
       .filter(post => !category.value || getBlogPostCategories(post).includes(category.value))
       .filter(post => !tag.value || post.tags?.includes(tag.value))
       .filter(post => !author.value || post.authors?.includes(author.value))
+      .filter(matches)
 
     const pagination = paginateBlogItems(visiblePosts, page.value, itemsPerPage.value)
     const selectedPaths = pagination.items.map(post => post.path)

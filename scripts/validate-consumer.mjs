@@ -98,7 +98,7 @@ export default defineBlogConfig({
   sections: {
     blog: {
       collection: 'article', title: 'Packed Blog', includeNullPublished: true, locale: 'de',
-      features: { taxonomy: { categories: { Paper: {} } }, syndication: { author: 'Paper & Ink' } },
+      features: { list: { search: true }, taxonomy: { categories: { Paper: {} } }, syndication: { author: 'Paper & Ink' } },
     },
     history: { collection: 'history', includeNullPublished: ${!allowNotes}, features: { syndication: { author: 'Archive' } } },
     notes: { collection: 'note', includeNullPublished: ${allowNotes}, features: { syndication: { siteUrl: 'https://example.org', author: 'Notes' } } },
@@ -113,6 +113,7 @@ export default defineBlogConfig({
       collection: 'update',
       includeNullPublished: true,
       title: 'Packed Updates',
+      labels: { search: 'Find updates' },
       itemsPerPage: 1,
       sort: { field: 'updatedAt' },
       routes: { index: false },
@@ -250,7 +251,7 @@ export default defineContentConfig({
   await write('app/pages/updates/index.vue', `<template>
   <main data-consumer-layout="compact">
     <h1>Compact updates</h1>
-    <HBlogList section="updates" orientation="vertical">
+    <HBlogList section="updates" orientation="vertical" show-search>
       <template #date="{ post }">
         <span :data-publication="String(post.published)" />
       </template>
@@ -262,10 +263,11 @@ export default defineContentConfig({
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import blog from '@happydesigns/blog'
-import { defineBlogConfig } from '@happydesigns/blog/core'
+import { createBlogSearch, defineBlogConfig } from '@happydesigns/blog/core'
 import { defineBlogCollections } from '@happydesigns/blog/content'
 
 assert.equal(typeof blog, 'function')
+assert(createBlogSearch('strasse', 'de')({ title: 'Neue Straße' }))
 assert.equal(defineBlogConfig({ sections: { example: { collection: 'notes' } } }).sections.example.collection, 'notes')
 assert.equal(typeof defineBlogCollections, 'function')
 for (const name of ['@happydesigns/blog', '@happydesigns/blog/core', '@happydesigns/blog/content']) {
@@ -308,7 +310,9 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
     for (const [slug, flags] of articles)
       await article(`${section}/${slug}`, `Fixture ${slug}`, '2026-01-01', `Body for ${slug}.`, flags)
   }
-  await article('blog/first', 'First packed blog article', '2026-01-01', 'Body unique to the first section.')
+  await article('blog/first', 'First packed blog article', '2026-01-01', 'Body unique to the first section.', [
+    'published: true', 'category: Paper', 'description: Grüße aus der Redaktion',
+  ])
   await article('journal/article/first', 'Report & recap', '2026-01-01', 'Report.', ['published: true', 'category: Club'])
   const publicPaths = ['a-legacy', 'z-omitted', 'first']
   const hiddenPaths = ['disabled', 'future', 'undated-schedule']
@@ -344,6 +348,18 @@ mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-15T12:00:00Z') })
   server = started.server
   const read = route => fetch(started.url + route, { signal: AbortSignal.timeout(15_000) })
   const checks = await Promise.allSettled([
+    (async () => {
+      const journal = await (await read('/blog?q=gruesse&category=Paper')).text()
+      assert(journal.includes('aria-label="Beiträge durchsuchen"'))
+      assert(journal.includes('href="/blog/first"'))
+      assert(!journal.includes('href="/blog/a-legacy"'))
+      assert(journal.includes('href="/blog/atom.xml"'))
+      const updates = await (await read('/updates?q=older')).text()
+      assert(updates.includes('aria-label="Find updates"'))
+      assert(updates.includes('Older update fixture') && !updates.includes('Recent update fixture'))
+      assert((await (await read('/updates?q=draft')).text()).includes('No posts found.'))
+      console.log('PASS section and component search, category filtering, pagination and draft exclusion')
+    })(),
     (async () => {
       const response = await read('/journal/rss.xml')
       assert.equal(response.status, 200)

@@ -9,6 +9,7 @@ export interface BlogCategoryOptions {
 
 export interface BlogLabels {
   all: string
+  search?: string
   empty: string
   previous: string
   next: string
@@ -41,6 +42,8 @@ export interface BlogAuthorOptions {
 
 export interface BlogListFeatureOptions {
   previewImages?: boolean
+  /** Opt into the archive search field and the q URL parameter. */
+  search?: boolean
 }
 
 export interface BlogTaxonomyFeatureOptions {
@@ -143,6 +146,7 @@ export interface BlogPaginationResult<T> {
 
 const defaultLabels: BlogLabels = {
   all: 'All',
+  search: 'Search posts',
   empty: 'No posts found.',
   previous: 'Previous',
   next: 'Next',
@@ -150,9 +154,28 @@ const defaultLabels: BlogLabels = {
 
 const germanLabels: BlogLabels = {
   all: 'Alle',
+  search: 'Beiträge durchsuchen',
   empty: 'Keine Beiträge gefunden.',
   previous: 'Zurück',
   next: 'Weiter',
+}
+
+function isGermanLocale(locale: string) {
+  return /^de(?:-|$)/i.test(locale)
+}
+
+/** Create a literal title and description filter for an already public list. */
+export function createBlogSearch(query: string, locale = 'en') {
+  const german = isGermanLocale(locale)
+  function normalize(value: string) {
+    const text = value.toLowerCase().normalize('NFC')
+    return german
+      ? text.replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss')
+      : text
+  }
+  const needle = normalize(query.trim())
+  return ({ title, description }: Pick<BlogPublication, 'title' | 'description'>) =>
+    !needle || normalize(title ?? '').includes(needle) || normalize(description ?? '').includes(needle)
 }
 
 export function defineBlogConfig<const T extends BlogModuleOptions>(config: T): T {
@@ -250,9 +273,9 @@ export function normalizeBlogConfig(options: BlogModuleOptions = {}): Normalized
         field: input.sort?.field ?? 'date',
         direction: input.sort?.direction ?? 'DESC',
       },
-      labels: { ...(/^de(?:-|$)/i.test(locale) ? germanLabels : defaultLabels), ...input.labels },
+      labels: { ...(isGermanLocale(locale) ? germanLabels : defaultLabels), ...input.labels },
       features: {
-        list: { previewImages },
+        list: { previewImages, search: input.features?.list?.search === true },
         authors,
         taxonomy,
         syndication,

@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- Add opt-in, URL-backed title and description search before pagination.
+  Reuse `createBlogSearch` with application-owned filters and load-more lists.
 - Keep malformed release dates and quoted null statuses hidden when Nuxt
   Content converts text to SQL NULL. Rebuild cached Content from source.
 - Preserve zoned `updatedAt` values in Content, article metadata and Atom.

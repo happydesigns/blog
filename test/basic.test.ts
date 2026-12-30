@@ -94,6 +94,22 @@ describe('Nuxt module runtime', async () => {
     expect(lastPage).not.toContain('<p>Keine Beiträge gefunden.</p>')
   })
 
+  it('searches public metadata before pagination and keeps archive constraints', async () => {
+    const result = await $fetch<string>('/blog?q=page%20fixture&page=2')
+    expect(result).toContain('aria-label="Beiträge durchsuchen"')
+    expect(result).toContain('href="/blog/third"')
+    expect(result).not.toContain('href="/blog/second"')
+    expect(await $fetch('/blog/category/General?q=third')).toContain('Keine Beiträge gefunden.')
+    expect(await $fetch('/blog/tag/nuxt?q=second')).toContain('Keine Beiträge gefunden.')
+    expect(await $fetch('/blog/author/Lee%20%26%20Co?q=hello')).toContain('href="/blog/hello"')
+    expect(await $fetch('/blog/author/Lee%20%26%20Co?q=second')).toContain('Keine Beiträge gefunden.')
+    for (const q of ['draft', 'future', 'body'])
+      expect(await $fetch(`/blog?q=${q}`)).toContain('Keine Beiträge gefunden.')
+    const disabled = await $fetch<string>('/partial?q=third')
+    expect(disabled).not.toContain('type="search"')
+    expect(disabled).toContain('href="/blog/hello"')
+  })
+
   it('keeps translated filter labels independent from category keys', async () => {
     expect(await $fetch('/blog')).toContain('>Alle<')
     expect(await $fetch('/partial')).toContain('>Gesamt<')

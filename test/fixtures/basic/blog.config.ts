@@ -9,6 +9,7 @@ export default defineBlogConfig({
       locale: 'de-DE',
       itemsPerPage: 1,
       features: {
+        list: { search: true },
         taxonomy: { categories: { General: { color: 'primary' }, Alle: { label: 'Sammlung' } } },
         syndication: { author: '  Redaktion & Team  ' },
       },
